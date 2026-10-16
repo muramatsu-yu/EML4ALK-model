@@ -1,0 +1,76 @@
+{
+  "project": {
+    "models": ["hill", "mass_action"],
+    "variants": ["V1", "V3"],
+    "data_file": "data/viability_data.csv",
+    "results_directory": "results",
+    "concentration_unit": "micromolar"
+  },
+  "simulation": {
+    "start_seconds": 0.0,
+    "end_seconds": 1800.0,
+    "step_seconds": 1.0,
+    "time_course_step_seconds": 0.1,
+    "signal_metric": "mean",
+    "solver": {
+      "method": "BDF",
+      "viability_tolerance": 0.0001,
+      "dynamics_tolerance": 0.000001
+    }
+  },
+  "data_preprocessing": {
+    "fit_function": "three_parameter_logistic",
+    "fit_objective": "mean_absolute_error_across_replicates",
+    "normalize_fitted_maximum_to_percent": 100.0,
+    "exclude_zero_concentration_from_estimation": true
+  },
+  "estimation": {
+    "seed_start": 1,
+    "seed_end": 50,
+    "method": "differential_evolution",
+    "strategy": "best1bin",
+    "max_iterations": 300,
+    "population_size": 5,
+    "mutation": [0.5, 1.0],
+    "recombination": 0.7,
+    "initialization": "latinhypercube",
+    "polish": false,
+    "updating": "deferred",
+    "relative_tolerance": 0.0,
+    "absolute_tolerance": 0.0,
+    "workers": -1,
+    "log10_half_width": 1.0,
+    "initial_inhibition_constant": 0.008,
+    "rmse_threshold": 14.0,
+    "stop_when_threshold_reached": true,
+    "minimum_accepted_sets": 1
+  },
+  "training_conditions": {
+    "fixed_lorlatinib_concentration": 0.00312,
+    "fixed_lorlatinib_unit": "micromolar",
+    "inhibitor_names": ["AKTVIII", "ERL", "LOR", "MEKi", "SAP"]
+  },
+  "drug_prediction": {
+    "pair_activity_fraction": 0.2,
+    "supplementary_pair_activity_fraction": 0.5,
+    "low_pair_activity_fraction": 0.9,
+    "rank_method": "average",
+    "scenarios": [
+      {"name": "baseline", "with_hrg": false, "alk_inhibition": 0.0},
+      {"name": "alk80", "with_hrg": false, "alk_inhibition": 0.8},
+      {"name": "hrg", "with_hrg": true, "alk_inhibition": 0.0},
+      {"name": "hrg_alk80", "with_hrg": true, "alk_inhibition": 0.8}
+    ]
+  },
+  "sensitivity": {
+    "relative_step": 0.01,
+    "difference_scheme": "central",
+    "condition": "baseline"
+  },
+  "plotting": {
+    "formats": ["png", "pdf", "svg"],
+    "dpi": 300,
+    "top_pairs": 10,
+    "flux_reactions": [3, 6, 12, 15, 20, 23, 39, 44]
+  }
+}

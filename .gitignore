@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+
+# Estimation and analysis run directories are not versioned.
+results/runs/*
+!results/runs/.gitkeep
+
+# Selected reference fits are versioned.
+!results/reference/
+!results/reference/**
+
+# Generated figures stay local
+*.png
+*.pdf
+*.svg

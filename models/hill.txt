@@ -1,0 +1,57 @@
+GF1 binds ErbB1 <-> GF_ErbB1 | kf=0.1, kr=0.1 | GF1=1, ErbB1=10.0
+GF_ErbB1 is phosphorylated <-> pErbB1 | kf=0.1, kr=0.1
+@rxn pErbB1 + PI3K -> pErbB1_PI3K: p[kf3] * u[pErbB1] * u[PI3K] * (1-max((u[pALK_PI3K]+u[pALK_aPI3K]+u[pALK_Shc]+u[pALK_pShc]),0)**(p[n_COND_V1]+p[n_COND_V3]) / (max((u[pALK_PI3K]+u[pALK_aPI3K]+u[pALK_Shc]+u[pALK_pShc]),0)**(p[n_COND_V1]+p[n_COND_V3]) + (p[K_COND_V1]+p[K_COND_V3])**(p[n_COND_V1]+p[n_COND_V3]))) | kf3=0.1, const n_COND_V1=2, const n_COND_V3=2, K_COND_V1=5, K_COND_V3=5 | PI3K=10.0
+pErbB1_PI3K -> pErbB1_aPI3K | kf=0.1
+pErbB1_aPI3K dissociates to pErbB1 and aPI3K | kf=0.1, kr=0.00
+@rxn pErbB1 + Shc -> pErbB1_Shc: p[kf6] * u[pErbB1] * u[Shc] * (1-max((u[pALK_PI3K]+u[pALK_aPI3K]+u[pALK_Shc]+u[pALK_pShc]),0)**(p[n_COND_V1]+p[n_COND_V3]) / (max((u[pALK_PI3K]+u[pALK_aPI3K]+u[pALK_Shc]+u[pALK_pShc]),0)**(p[n_COND_V1]+p[n_COND_V3]) + (p[K_COND_V1]+p[K_COND_V3])**(p[n_COND_V1]+p[n_COND_V3]))) | kf6=0.1 | Shc=10.0
+pErbB1_Shc -> pErbB1_pShc | kf=0.1
+@rxn pErbB1_pShc + GS --> pErbB1 + pShc_GS: p[kf8] * u[pErbB1_pShc] *u[GS] | kf8=0.1 | GS=10.0
+
+GF2 binds ErbB2_3 <-> GF_ErbB2_3 | kf=0.1, kr=0.1 | GF2=1, ErbB2_3=10.0
+GF_ErbB2_3 is phosphorylated <-> pErbB2_3 |2|
+@rxn pErbB2_3 + PI3K -> pErbB2_3_PI3K: p[kf12] * u[pErbB2_3] * u[PI3K] * (1-max((u[pALK_PI3K]+u[pALK_aPI3K]+u[pALK_Shc]+u[pALK_pShc]),0)**(p[n_COND_V1]+p[n_COND_V3]) / (max((u[pALK_PI3K]+u[pALK_aPI3K]+u[pALK_Shc]+u[pALK_pShc]),0)**(p[n_COND_V1]+p[n_COND_V3]) + (p[K_COND_V1]+p[K_COND_V3])**(p[n_COND_V1]+p[n_COND_V3]))) | kf12=0.1 # PI3K is more strongly activated by ErbB2_3
+pErbB2_3_PI3K -> pErbB2_3_aPI3K |4|
+pErbB2_3_aPI3K dissociates to pErbB2_3 and aPI3K |5|
+@rxn pErbB2_3 + Shc -> pErbB2_3_Shc: p[kf15] * u[pErbB2_3] * u[Shc] * (1-max((u[pALK_PI3K]+u[pALK_aPI3K]+u[pALK_Shc]+u[pALK_pShc]),0)**(p[n_COND_V1]+p[n_COND_V3]) / (max((u[pALK_PI3K]+u[pALK_aPI3K]+u[pALK_Shc]+u[pALK_pShc]),0)**(p[n_COND_V1]+p[n_COND_V3]) + (p[K_COND_V1]+p[K_COND_V3])**(p[n_COND_V1]+p[n_COND_V3]))) | kf15=0.1 
+pErbB2_3_Shc -> pErbB2_3_pShc |7|
+@rxn pErbB2_3_pShc + GS --> pErbB2_3 + pShc_GS: p[kf8] * u[pErbB2_3_pShc] *u[GS] |8|
+
+ALK dimerizes <-> pALK | kf=0.1, kr=0.1 | ALK=10.0
+@rxn pALK + PI3K --> pALK_PI3K : (p[k20_V1] + p[k20_V3])* u[PI3K]* u[pALK] | k20_V1=0.1, k20_V3=0.1
+pALK_PI3K -> pALK_aPI3K | kf=0.1
+pALK_aPI3K dissociates to pALK and aPI3K | kf=0.1, kr=0.00
+@rxn pALK + Shc --> pALK_Shc : (p[k23_V1] + p[k23_V3])* u[Shc]* u[pALK] | k23_V1=0.1, k23_V3=0.1
+pALK_Shc -> pALK_pShc | kf=0.1
+@rxn pALK_pShc + GS --> pALK + pShc_GS: p[kf25] * u[pALK_pShc] *u[GS] | kf25=0.1
+
+pShc_GS dissociates to GS and pShc | kf=0.1, kr=0.00
+# Shared complex dissociation is defined on line 27; preserve reaction numbering.
+pShc is dephosphorylated -> Shc | V=0.1, K=5
+aPI3K is deactivated -> PI3K | V=0.1, K=5
+
+pShc_GS phosphorylates Ras_GDP -> Ras_GTP | V=0.1, K=5 | Ras_GDP=10.0
+# Shared complex activates Ras on line 32; preserve reaction numbering.
+Ras_GTP is dephosphorylated -> Ras_GDP | V=0.1, K=5
+Ras_GTP activates Raf -> aRaf | V=0.1, K=5 | Raf=10.0
+aRaf is dephosphorylated -> Raf | V=0.1, K=5
+aRaf phosphorylates MEK -> pMEK | V=0.1, K=5 | MEK=10.0
+pMEK is dephosphorylated -> MEK | V=0.1, K=5
+pMEK phosphorylates ERK -> pERK | V=0.1, K=5 | ERK=10.0
+pERK is dephosphorylated -> ERK | V=0.1, K=5
+
+aPI3K phosphorylates PI -> PIP3 | V=0.1, K=5 | PI=10.0
+PIP3 is dephosphorylated -> PI | V=0.1, K=5
+PIP3 phosphorylates AKT -> pAKT | V=0.1, K=5 | AKT=10.0
+pAKT is dephosphorylated -> AKT | V=0.1, K=5
+
+pErbB1 is degraded | kf=0.1
+pErbB2_3 is degraded |47|
+pALK is degraded | kf=0.1
+
+# added dissociation of pShc, V3-specific ERBB and HRG for technical reasons
+pErbB1_pShc dissociates to pErbB1 and pShc | const kf=0.00, const kr=0.00
+pErbB2_3_pShc dissociates to pErbB2_3 and pShc | const kf=0.00, const kr=0.00
+pALK_pShc dissociates to pALK and pShc | const kf=0.00, const kr=0.00
+HRG binds V3_ErbB <-> GF_ErbB2_3 | const kf=0, const kr=0 | HRG=1, V3_ErbB=10
+
+@sim tspan: [0, 1800]
