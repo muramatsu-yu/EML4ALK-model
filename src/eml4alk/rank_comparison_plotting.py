@@ -15,7 +15,7 @@ from .perturbations import PredictionScenario, TARGET_EFFECTS
 from .plotting import _rank_matrix, _save
 from .publication_style import (
     FONT, FULL_WIDTH, MM, add_colorbar_end_labels, add_panel_label,
-    figure_size,
+    add_pathway_legend, color_target_labels, figure_size,
 )
 
 
@@ -93,14 +93,16 @@ def _heatmap(
     ax.set_yticks(range(len(targets)), targets, fontsize=FONT["tick"])
     ax.set_xlabel("")
     ax.set_ylabel("")
+    color_target_labels(ax)
     _annotate_comparison(ax, matrix, image)
     return image
 
 
 def _comparison_grid(nrows: int, ncols: int) -> tuple[plt.Figure, np.ndarray, plt.Axes]:
-    """Arrange square heatmaps with a shared colorbar."""
+    """Arrange square heatmaps with a shared colorbar and space for the pathway key."""
     column_gap, row_gap = 11.5, 12.5
-    left = 14.5 if nrows > 1 else 11.0
+    # Leave room for the rotated variant headings at the left edge.
+    left = 15.5 if nrows > 1 else 11.0
     bottom, right = 19.0, 11.5
     top = 17.0 if nrows > 1 else 13.0
     side = (FULL_WIDTH - left - right - 3 * column_gap) / 4 if nrows > 1 else 37.0
@@ -164,14 +166,14 @@ def _background_headings(
         label_left = fig.transFigure.inverted().transform((tick_left, 0))[0]
         box = ax.get_position()
         fig.text(label_left - .8 / width, (box.y0 + box.y1) / 2, variant,
-                 ha="right", va="center", rotation=90, fontsize=FONT["heading"], fontweight="bold")
+                 ha="right", va="center", rotation=90, fontsize=FONT["variant"], fontweight="bold")
 
 def plot_rank_comparisons(
     prediction_summary: pd.DataFrame,
     output_dir: Path,
     *,
     scenarios: Sequence[PredictionScenario],
-    figure_prefix: str = "Figure3",
+    figure_prefix: str = "Figure4",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -201,6 +203,7 @@ def plot_rank_comparisons(
     add_colorbar_end_labels(colorbar, top="Weak", bottom="Strong", ha="left")
     fig.suptitle("Mean inhibition rank", y=1 - 2 * MM / fig.get_figheight(), fontsize=FONT["title"])
     _background_headings(fig, axes, scenarios)
+    add_pathway_legend(fig, y=5 * MM / fig.get_figheight())
     add_panel_label(fig, "A")
     paths = _save(fig, output_dir / f"{figure_prefix}A_rank_heatmap_comparison", formats, dpi)
 
@@ -227,6 +230,7 @@ def plot_rank_comparisons(
     # Positive V3 - V1 means the smaller (stronger) inhibition rank is V1.
     add_colorbar_end_labels(colorbar, top="V1", bottom="V3")
     fig.suptitle("Mean inhibition-rank difference (V3 − V1)", y=1 - 2 * MM / fig.get_figheight(), fontsize=FONT["title"])
+    add_pathway_legend(fig, y=5 * MM / fig.get_figheight())
     add_panel_label(fig, "B")
     paths.extend(_save(fig, output_dir / f"{figure_prefix}B_rank_difference_comparison", formats, dpi))
     return paths

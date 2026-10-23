@@ -119,8 +119,8 @@ def _validate(config: dict[str, Any]) -> None:
     if training.get("fixed_lorlatinib_unit") != project.get("concentration_unit"):
         raise ConfigError("The fixed LOR and dataset concentration units must match.")
 
-    for key in ("pair_activity_fraction", "supplementary_pair_activity_fraction",
-                "low_pair_activity_fraction"):
+    for key in ("pair_activity_fraction", "high_inhibition_pair_activity_fraction",
+                "low_inhibition_pair_activity_fraction"):
         fraction = float(_require(prediction, key, "drug_prediction"))
         if not 0 < fraction < 1:
             raise ConfigError(f"drug_prediction.{key} must lie between 0 and 1.")

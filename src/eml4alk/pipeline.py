@@ -43,9 +43,9 @@ from .simulation import (
 
 # Table suffix, activity setting, rank / per-fit rank / flux figure prefixes.
 PAIR_ANALYSES = (
-    ("", "pair_activity_fraction", "Figure3", "Figure4", "FigureS8"),
-    ("_supplementary", "supplementary_pair_activity_fraction", "FigureS5", "FigureS6", "FigureS9"),
-    ("_low_inhibition", "low_pair_activity_fraction", "FigureS10", "FigureS11", "FigureS12"),
+    ("", "pair_activity_fraction", "Figure4", "Figure5", "FigureS10"),
+    ("_high_inhibition", "high_inhibition_pair_activity_fraction", "FigureS5", "FigureS7", "FigureS11"),
+    ("_low_inhibition", "low_inhibition_pair_activity_fraction", "FigureS6", "FigureS8", "FigureS12"),
 )
 
 

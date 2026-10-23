@@ -1,9 +1,9 @@
-"""Shared figure dimensions, typography and panel labels."""
+"""Shared figure dimensions, typography, pathway colors and panel labels."""
 
 MM = 1 / 25.4
 FULL_WIDTH = 180.0
 HALF_WIDTH = 88.0
-FONT = {"title": 9.0, "heading": 8.0, "label": 7.0, "tick": 6.0,
+FONT = {"title": 9.0, "heading": 8.0, "variant": 9.0, "label": 7.0, "tick": 6.0,
         "legend": 6.0, "annotation": 3.0, "panel": 11.0}
 
 
@@ -41,6 +41,45 @@ RC = {
     "ps.fonttype": 42,
     "svg.fonttype": "path",
 }
+
+
+PATHWAY_TARGETS = {
+    "RTK (ALK/ERBB)": ("pALK", "pErbB1", "pErbB2_3"),
+    "PI3K/AKT": ("aPI3K", "PIP3", "pAKT"),
+    "MAPK/ERK": ("pShc_GS", "Ras_GTP", "aRaf", "pMEK", "pERK"),
+}
+PATHWAY_COLORS = {
+    "RTK (ALK/ERBB)": "#3B948B",
+    "PI3K/AKT": "#BF3431",
+    "MAPK/ERK": "#2E5C96",
+}
+TARGET_COLORS = {target: PATHWAY_COLORS[pathway]
+                 for pathway, targets in PATHWAY_TARGETS.items() for target in targets}
+
+
+def color_target_labels(ax) -> None:
+    """Color exact single-protein tick labels with the public Text.set_color API."""
+    for label in ax.get_xticklabels() + ax.get_yticklabels():
+        if label.get_text() in TARGET_COLORS:
+            label.set_color(TARGET_COLORS[label.get_text()])
+
+
+def add_pathway_legend(fig, *, y: float, targets=None) -> None:
+    """Add a pathway key."""
+    from matplotlib.lines import Line2D
+
+    if targets is not None:
+        targets = {part for label in targets for part in str(label).split(" + ")}
+        if any(label.startswith("pALK only (") and label.endswith("%)") for label in targets):
+            targets.add("pALK")
+    handles = [Line2D([], [], color=color, linewidth=1.5, label=pathway)
+               for pathway, color in PATHWAY_COLORS.items()
+               if targets is None or not targets.isdisjoint(PATHWAY_TARGETS[pathway])]
+    if handles:
+        fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, y),
+                   ncols=len(handles), frameon=False, fontsize=FONT["legend"],
+                   handlelength=.9, handletextpad=.4, columnspacing=1.2,
+                   borderaxespad=0)
 
 
 def add_colorbar_end_labels(colorbar, *, top: str, bottom: str,

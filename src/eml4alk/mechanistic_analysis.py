@@ -79,7 +79,7 @@ def simulate_ranked_fluxes(
         # In ALK backgrounds, ALK alone is only the reference for percent changes.
         # Otherwise use the same inhibition strength as the target pairs.
         if scenario.alk_inhibition == 0:
-            conditions.append({"condition": f"ALK only ({100 * (1 - pair_activity_fraction):g}%)",
+            conditions.append({"condition": f"pALK only ({100 * (1 - pair_activity_fraction):g}%)",
                                "kind": "alk_only", "activities": {"pALK": pair_activity_fraction},
                                "target_a": "", "target_b": "", "matched_control": False})
         for target_a, target_b in union[["target_a", "target_b"]].itertuples(index=False, name=None):

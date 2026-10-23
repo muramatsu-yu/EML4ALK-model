@@ -51,9 +51,9 @@
     "inhibitor_names": ["AKTVIII", "ERL", "LOR", "MEKi", "SAP"]
   },
   "drug_prediction": {
-    "pair_activity_fraction": 0.2,
-    "supplementary_pair_activity_fraction": 0.5,
-    "low_pair_activity_fraction": 0.9,
+    "pair_activity_fraction": 0.5,
+    "high_inhibition_pair_activity_fraction": 0.2,
+    "low_inhibition_pair_activity_fraction": 0.9,
     "rank_method": "average",
     "scenarios": [
       {"name": "baseline", "with_hrg": false, "alk_inhibition": 0.0},

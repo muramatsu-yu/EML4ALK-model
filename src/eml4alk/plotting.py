@@ -18,7 +18,7 @@ import pandas as pd
 
 from .publication_style import (
     FONT, MM, FULL_WIDTH, HALF_WIDTH, RC, figure_size,
-    add_colorbar_end_labels, add_panel_label,
+    add_colorbar_end_labels, add_panel_label, add_pathway_legend,
 )
 
 from .simulation import PROTEIN_INTEGRAL_POOLS, TimeCourses
@@ -298,7 +298,7 @@ def _variant_row_labels(fig: plt.Figure, axes: np.ndarray, variants: Sequence[st
             fig.transFigure.inverted())
         box = ax.get_position()
         fig.text(label_box.x0 - 1.2 / width, (box.y0 + box.y1) / 2, variant,
-                 ha="right", va="center", rotation=90, fontsize=FONT["heading"], fontweight="bold")
+                 ha="right", va="center", rotation=90, fontsize=FONT["variant"], fontweight="bold")
 
 
 def plot_manuscript_dose_responses(
@@ -511,7 +511,7 @@ def plot_rank_summaries(
     *,
     ranked_predictions: pd.DataFrame,
     top_n: int = 10,
-    figure_prefix: str = "Figure3",
+    figure_prefix: str = "Figure4",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -541,6 +541,7 @@ def _top_pair_comparison(
     fig, axes = plt.subplots(1, len(variants), figsize=figure_size(width, height),
                              squeeze=False, sharey=True)
     side = (width - 14 - 10 - 16 * (len(variants) - 1)) / len(variants)
+    visible_targets = []
     pair_counts = []
     for column, (ax, variant) in enumerate(zip(axes.flat, variants)):
         ax.set_position([(14 + column * (side + 16)) / width, 26 / height,
@@ -565,8 +566,10 @@ def _top_pair_comparison(
         ax.set_ylabel("Inhibition rank (1 = lowest viability)" if column == 0 else "")
         ax.grid(axis="y", alpha=.3)
         ax.set_title(variant, fontweight="bold")
+        visible_targets.extend(labels)
         pair_counts.append(len(subset))
     axes[0, 0].set_ylim(.5, max(pair_counts) + .5)
+    add_pathway_legend(fig, y=5 / height, targets=visible_targets)
     add_panel_label(fig, "C")
     return fig
 
@@ -575,7 +578,7 @@ def plot_parameter_set_rank_heatmaps(
     ranked_predictions: pd.DataFrame,
     output_dir: Path,
     *,
-    figure_prefix: str = "Figure4",
+    figure_prefix: str = "Figure5",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -650,6 +653,7 @@ def plot_parameter_set_rank_heatmaps(
         ax.set_title(f"Parameter-set inhibition ranks — EML4::ALK {variant}")
         colorbar = fig.colorbar(image, ax=ax, label="Inhibition rank (1 = lowest viability)")
         add_colorbar_end_labels(colorbar, top="Weak", bottom="Strong")
+        add_pathway_legend(fig, y=5 * MM / fig.get_figheight(), targets=pair_order)
         fig.tight_layout(rect=(0, 8 * MM / fig.get_figheight(), 1, .98))
         letter = {"V1": "A", "V3": "B"}[variant]
         add_panel_label(fig, letter)
@@ -685,11 +689,11 @@ def plot_sensitivity(
         raise ValueError(f"Sensitivity table is missing columns: {sorted(missing)}")
     variants = sorted(sensitivity["variant"].astype(str).unique())
     plot_groups = (
-        ("model_parameter", "model parameters", "FigureS7A_sensitivity_model_parameters"),
+        ("model_parameter", "model parameters", "FigureS9A_sensitivity_model_parameters"),
         (
             "initial_concentration",
             "initial concentrations",
-            "FigureS7B_sensitivity_initial_concentrations",
+            "FigureS9B_sensitivity_initial_concentrations",
         ),
     )
     paths: list[Path] = []
@@ -829,7 +833,7 @@ def plot_protein_integrals(
 def plot_reaction_fluxes(
     fluxes: pd.DataFrame, output_dir: Path, *,
     reactions: Sequence[int] = (3, 6, 12, 15, 20, 23, 39, 44),
-    figure_prefix: str = "FigureS8",
+    figure_prefix: str = "FigureS10",
     formats: Sequence[str] = ("png", "pdf", "svg"), dpi: int = 300,
 ) -> list[Path]:
     """Compare baseline variants on the shared union of top pairs."""
@@ -882,5 +886,6 @@ def plot_reaction_fluxes(
         handle.set_alpha(1)
         handle.set_sizes([8])
     fig.suptitle("Flux response to inhibition", y=.99).set_in_layout(False)
+    add_pathway_legend(fig, y=5 * MM / fig.get_figheight(), targets=categories)
     fig.tight_layout(rect=(0, 8 * MM / fig.get_figheight(), 1, .965), h_pad=2.)
     return _save(fig, output_dir / f"{figure_prefix}_reaction_flux_change", formats, dpi)
