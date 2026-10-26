@@ -15,3 +15,8 @@ results/runs/*
 *.png
 *.pdf
 *.svg
+
+# Curated, reproducible numerical results and manuscript-style figure exports.
+!results/published/**/*.png
+!results/published/**/*.pdf
+!results/published/**/*.svg

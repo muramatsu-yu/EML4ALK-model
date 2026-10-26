@@ -14,7 +14,6 @@ from .config import estimation_seeds, load_config, resolve_project_path
 from .data import load_training_data
 from .drug_prediction import summarize_ranks
 from .estimation import run_estimation
-from .mechanistic_analysis import simulate_ranked_fluxes
 from .rank_comparison_plotting import plot_rank_comparisons
 from .perturbations import scenarios_from_config
 from .plotting import (
@@ -29,14 +28,13 @@ from .plotting import (
     plot_protein_integrals,
     plot_reaction_fluxes,
 )
+from .parallel import across_fits
 from .results import FitResult, load_accepted_fits, parameter_long_table, summarize_fit_values
-from .sensitivity import simulate_sensitivity, summarize_sensitivity
+from .sensitivity import summarize_sensitivity
 from .simulation import (
     ModelAdapter,
     SimulationEngine,
     TimeCourses,
-    simulate_dose_responses,
-    simulate_pair_predictions,
     simulate_time_courses,
 )
 
@@ -83,13 +81,13 @@ def _write_pair_outputs(
     """Use the same analysis for the main and supplementary inhibition strengths."""
     variants = tuple(config["project"]["variants"])
     scenarios = scenarios_from_config(config)
-    ranked = simulate_pair_predictions(
+    ranked = across_fits("pairs",
         engine=viability_engine, fits=fits, variants=variants, scenarios=scenarios,
         pair_activity_fraction=pair_activity_fraction,
         rank_method=str(config["drug_prediction"]["rank_method"]),
     )
     rank_summary = summarize_ranks(ranked)
-    fluxes, selected_pairs = simulate_ranked_fluxes(
+    fluxes, selected_pairs = across_fits("flux",
         engine=dynamics_engine, fits=fits, variants=variants, scenarios=scenarios,
         rank_summary=rank_summary, pair_activity_fraction=pair_activity_fraction,
         top_n=int(config["plotting"]["top_pairs"]),
@@ -115,7 +113,7 @@ def _write_prediction_outputs(
     config: dict[str, Any], tables_dir: Path,
 ) -> tuple[dict[str, pd.DataFrame], TimeCourses]:
     variants = tuple(config["project"]["variants"])
-    dose = simulate_dose_responses(engine=viability_engine, fits=fits, processed_data=processed)
+    dose = across_fits("dose",engine=viability_engine, fits=fits, processed_data=processed)
     time_courses, protein_integrals = simulate_time_courses(
         engine=dynamics_engine, fits=fits, variants=variants,
         time_step_seconds=float(config["simulation"]["time_course_step_seconds"]),
@@ -143,7 +141,7 @@ def _write_sensitivity_outputs(
     config: dict[str, Any],
     tables_dir: Path,
 ) -> dict[str, pd.DataFrame]:
-    raw = simulate_sensitivity(
+    raw = across_fits("sensitivity",
         engine=engine,
         fits=list(fits),
         variants=tuple(str(item) for item in config["project"]["variants"]),
@@ -293,8 +291,15 @@ def run_pipeline(
 ) -> Path:
     """Execute estimation or reference analysis and return the run directory."""
 
-    if stage not in {"all", "prediction", "sensitivity", "plots"}:
+    if stage not in {"all", "manuscript", "prediction", "sensitivity", "plots", "mechanistic", "mechanistic-plots"}:
         raise PipelineError(f"Unsupported stage: {stage!r}.")
+    if estimate and stage in {"all", "mechanistic", "mechanistic-plots"}:
+        raise PipelineError('Additional mechanistic analyses currently use the supplied 42 Hill fits. '
+                            'For new estimation use --estimate --stage manuscript.')
+    if stage in {"mechanistic", "mechanistic-plots"} and model_selection == "mass_action":
+        raise PipelineError('Additional mechanistic analyses are currently validated for Hill only.')
+    if stage == "mechanistic-plots" and not run_id:
+        raise PipelineError('--stage mechanistic-plots requires an existing --run-id.')
     if stage == "plots" and (estimate or not run_id):
         raise PipelineError("--stage plots requires --run-id and cannot be combined with --estimate.")
     config = load_config(config_path)
@@ -307,6 +312,15 @@ def run_pipeline(
         raise PipelineError(f"A run already exists for this timestamp: {run_root}. Retry or supply --run-id.")
     if stage == "plots":
         return _replot_saved_run(run_root, models, config)
+    if stage in {"mechanistic", "mechanistic-plots"}:
+        if "hill" not in models:
+            raise PipelineError("Additional mechanistic analyses require the Hill model.")
+        if stage == "mechanistic-plots" and not (run_root / "hill/analysis/tables").is_dir():
+            raise PipelineError(f"Missing saved Hill analysis: {run_root}. Run the analysis first.")
+        from .mechanistic.workflow import run_mechanistic
+        run_mechanistic(run_root, config_path, plots_only=stage == "mechanistic-plots")
+        print(f"Pipeline output: {run_root}")
+        return run_root
     if estimate:
         processed = load_training_data(data_path)
     else:
@@ -353,7 +367,7 @@ def run_pipeline(
         time_courses: TimeCourses | None = None
         prediction_tables: dict[str, pd.DataFrame] = {}
         sensitivity_tables: dict[str, pd.DataFrame] = {}
-        if stage in {"all", "prediction"}:
+        if stage in {"all", "manuscript", "prediction"}:
             prediction_tables, time_courses = _write_prediction_outputs(
                 viability_engine=viability_engine,
                 dynamics_engine=dynamics_engine,
@@ -362,14 +376,14 @@ def run_pipeline(
                 config=config,
                 tables_dir=tables_dir,
             )
-        if stage in {"all", "sensitivity"}:
+        if stage in {"all", "manuscript", "sensitivity"}:
             sensitivity_tables = _write_sensitivity_outputs(
                 engine=dynamics_engine,
                 fits=fits_by_model[model_name],
                 config=config,
                 tables_dir=tables_dir,
             )
-        if stage == "all":
+        if stage in {"all", "manuscript"}:
             assert time_courses is not None
             _generate_plots(
                 processed=processed,
@@ -379,5 +393,8 @@ def run_pipeline(
                 figures_dir=figures_dir,
                 config=config,
             )
+    if stage == "all" and "hill" in models:
+        from .mechanistic.workflow import run_mechanistic
+        run_mechanistic(run_root, config_path)
     print(f"Pipeline output: {run_root}")
     return run_root

@@ -24,6 +24,8 @@ if str(PROJECT_ROOT) not in sys.path:
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser."""
 
+    from eml4alk.mechanistic.workflow import STAGES
+
     parser = argparse.ArgumentParser(
         description=(
             "Reproduce EML4-ALK Hill and mass-action analyses from accepted "
@@ -43,9 +45,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stage",
-        choices=("all", "prediction", "sensitivity", "plots"),
+        choices=("all", "manuscript", "prediction", "sensitivity", "plots", "mechanistic", "mechanistic-plots"),
         default="all",
-        help="limit downstream work; plots redraws saved tables and requires --run-id",
+        help="limit downstream work; plots and mechanistic-plots require an existing --run-id",
     )
     parser.add_argument(
         "--config",
@@ -59,13 +61,22 @@ def build_parser() -> argparse.ArgumentParser:
         help=("optional run identifier (default: YYYY-MM-DD_HH-MM-SS in Japan time); "
               "with --estimate, reuse it to resume saved seeds; required for --stage plots"),
     )
+    parser.add_argument("--workers", type=int, default=1, help="independent fit workers (default: 1)")
+    parser.add_argument("--mechanistic-from", default="dictionary",
+                        choices=tuple(name for name, _ in STAGES),
+                        help="resume additional analyses at a named stage")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     """Parse arguments and execute the selected pipeline stages."""
 
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.workers < 1:
+        parser.error("--workers must be positive")
+    os.environ["EML4ALK_WORKERS"] = str(args.workers)
+    os.environ["EML4ALK_MECHANISTIC_FROM"] = args.mechanistic_from
     from eml4alk.pipeline import PipelineError, run_pipeline
 
     try:
