@@ -1,18 +1,9 @@
 """Run the reaction-activity calculation and its two publication maps."""
 
-import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-from datetime import datetime, timezone
-from ..provenance import build_run_metadata, write_run_metadata
-
-STAGES = [
-    ("dictionary", "build_model_dictionary"),
-    ("activity", "run_reaction_flux_analysis"),
-    ("differential-activity", "build_differential_activity_map"),
-]
 
 
 def validate_reference_run(run_root, config_path):
@@ -50,13 +41,11 @@ def validate_reference_run(run_root, config_path):
                 )
 
 
-
 def run_mechanistic(run_root, config_path, *, plots_only=False):
+    """Keep run-scoped analysis settings isolated from manuscript calculations."""
     validate_reference_run(run_root, config_path)
     repo = Path(__file__).resolve().parents[3]
     analysis = Path(run_root).resolve() / "hill/analysis"
-    logs = analysis / "validation/logs"
-    logs.mkdir(parents=True, exist_ok=True)
     env = {
         **os.environ,
         "EML4ALK_ANALYSIS_DIR": str(analysis),
@@ -65,69 +54,17 @@ def run_mechanistic(run_root, config_path, *, plots_only=False):
             [str(repo / "src"), str(repo), os.environ.get("PYTHONPATH", "")]
         ),
     }
-    stages = STAGES
-    if plots_only:
-        stages = [("plots", "replot")]
-    else:
-        start = os.environ.get("EML4ALK_MECHANISTIC_FROM", "dictionary")
-        names = [s[0] for s in stages]
-        if start not in names:
-            raise ValueError(f"Unknown mechanistic stage {start}; choose {names}")
-        stages = stages[names.index(start) :]
-    sources = [
-        Path(config_path),
-        *sorted((repo / "src").rglob("*.py")),
-        *sorted((repo / "models").rglob("*.py")),
-        *sorted((repo / "results/reference").rglob("*.npz")),
-        *sorted((repo / "results/reference").rglob("*.csv")),
-    ]
-    metadata = build_run_metadata(
-        project_root=repo,
-        command=sys.argv,
-        hashed_files=sources,
-        run_id=Path(run_root).name,
-    )
-    metadata.update(status="running", stages=[], refitting=False)
-    record = analysis / "validation/mechanistic_execution.json"
-    if record.exists():
-        previous = json.loads(record.read_text())
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
-        write_run_metadata(logs / f"execution_before_{stamp}.json", previous)
-        rerun_names = {stage for stage, _ in stages}
-        metadata["stages"] = [
-            entry
-            for entry in previous.get("stages", [])
-            if entry["stage"] in {name for name, _ in STAGES}
-            and entry["stage"] not in rerun_names and entry["status"] == "complete"
-        ]
-    write_run_metadata(record, metadata)
-    for stage, module in stages:
-        args = [f"eml4alk.mechanistic.{module}"]
-        command = [sys.executable, "-u", "-m", *args]
-        entry = dict(
-            stage=stage,
-            status="running",
-            command=command,
-            started_at=datetime.now(timezone.utc).isoformat(),
-        )
-        metadata["stages"].append(entry)
-        write_run_metadata(record, metadata)
-        print("Reaction-activity stage:", stage, flush=True)
-        with (logs / f"{stage}.log").open("w") as log:
-            result = subprocess.run(
-                command, cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT
+    modules = ["build_differential_activity_map"]
+    if not plots_only:
+        modules.insert(0, "run_reaction_flux_analysis")
+    for module in modules:
+        print("Reaction-activity stage:", module, flush=True)
+        try:
+            subprocess.run(
+                [sys.executable, "-u", "-m", f"eml4alk.mechanistic.{module}"],
+                cwd=repo, env=env, check=True,
             )
-        entry.update(
-            returncode=result.returncode,
-            status="complete" if result.returncode == 0 else "failed",
-            finished_at=datetime.now(timezone.utc).isoformat(),
-        )
-        if result.returncode:
-            metadata["status"] = "failed"
-            write_run_metadata(record, metadata)
-            raise RuntimeError(
-                f"Reaction-activity stage {stage} failed; see {logs / (stage + '.log')}"
-            )
-        write_run_metadata(record, metadata)
-    metadata["status"] = "complete"
-    write_run_metadata(record, metadata)
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(
+                f"Reaction-activity stage {module} failed (exit code {exc.returncode})."
+            ) from exc

@@ -90,6 +90,29 @@ class PipelineEntryPoints(unittest.TestCase):
                 )
             self.assertFalse((root / "results/runs/absent").exists())
 
+    def test_mass_action_estimation_keeps_original_all_stage(self):
+        """The Hill activity restriction must not block mass-action estimation."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = json.loads((REPOSITORY / "config.yaml").read_text())
+            config["project"]["results_directory"] = str(root / "results")
+            config_path = root / "config.json"
+            config_path.write_text(json.dumps(config))
+            with (
+                patch.object(pipeline, "load_training_data", return_value=pd.DataFrame({"x": [1]})),
+                patch.object(pipeline, "run_estimation", return_value=[]) as estimate,
+                patch.object(pipeline.ModelAdapter, "load"),
+                patch.object(pipeline.SimulationEngine, "from_config"),
+                patch.object(pipeline, "_write_prediction_outputs", return_value=({}, object())),
+                patch.object(pipeline, "_write_sensitivity_outputs", return_value={}),
+                patch.object(pipeline, "_generate_plots"),
+                patch("eml4alk.mechanistic.workflow.run_mechanistic") as activity,
+            ):
+                pipeline.run_pipeline(config_path=config_path, estimate=True,
+                                      model_selection="mass_action", stage="all", run_id="new_fits")
+            self.assertEqual(estimate.call_args.kwargs["model_name"], "mass_action")
+            activity.assert_not_called()
+
     def test_new_estimation_cannot_silently_use_reference_mechanistic_fits(self):
         with self.assertRaisesRegex(pipeline.PipelineError, "supplied 42 Hill fits"):
             pipeline.run_pipeline(

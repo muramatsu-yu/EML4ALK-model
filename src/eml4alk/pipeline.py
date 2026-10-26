@@ -14,6 +14,7 @@ from .config import estimation_seeds, load_config, resolve_project_path
 from .data import load_training_data
 from .drug_prediction import summarize_ranks
 from .estimation import run_estimation
+from .mechanistic_analysis import simulate_ranked_fluxes
 from .rank_comparison_plotting import plot_rank_comparisons
 from .perturbations import scenarios_from_config
 from .plotting import (
@@ -28,13 +29,14 @@ from .plotting import (
     plot_protein_integrals,
     plot_reaction_fluxes,
 )
-from .parallel import across_fits
 from .results import FitResult, load_accepted_fits, parameter_long_table, summarize_fit_values
-from .sensitivity import summarize_sensitivity
+from .sensitivity import simulate_sensitivity, summarize_sensitivity
 from .simulation import (
     ModelAdapter,
     SimulationEngine,
     TimeCourses,
+    simulate_dose_responses,
+    simulate_pair_predictions,
     simulate_time_courses,
 )
 
@@ -81,13 +83,13 @@ def _write_pair_outputs(
     """Use the same analysis for the main and supplementary inhibition strengths."""
     variants = tuple(config["project"]["variants"])
     scenarios = scenarios_from_config(config)
-    ranked = across_fits("pairs",
+    ranked = simulate_pair_predictions(
         engine=viability_engine, fits=fits, variants=variants, scenarios=scenarios,
         pair_activity_fraction=pair_activity_fraction,
         rank_method=str(config["drug_prediction"]["rank_method"]),
     )
     rank_summary = summarize_ranks(ranked)
-    fluxes, selected_pairs = across_fits("flux",
+    fluxes, selected_pairs = simulate_ranked_fluxes(
         engine=dynamics_engine, fits=fits, variants=variants, scenarios=scenarios,
         rank_summary=rank_summary, pair_activity_fraction=pair_activity_fraction,
         top_n=int(config["plotting"]["top_pairs"]),
@@ -113,7 +115,7 @@ def _write_prediction_outputs(
     config: dict[str, Any], tables_dir: Path,
 ) -> tuple[dict[str, pd.DataFrame], TimeCourses]:
     variants = tuple(config["project"]["variants"])
-    dose = across_fits("dose",engine=viability_engine, fits=fits, processed_data=processed)
+    dose = simulate_dose_responses(engine=viability_engine, fits=fits, processed_data=processed)
     time_courses, protein_integrals = simulate_time_courses(
         engine=dynamics_engine, fits=fits, variants=variants,
         time_step_seconds=float(config["simulation"]["time_course_step_seconds"]),
@@ -141,7 +143,7 @@ def _write_sensitivity_outputs(
     config: dict[str, Any],
     tables_dir: Path,
 ) -> dict[str, pd.DataFrame]:
-    raw = across_fits("sensitivity",
+    raw = simulate_sensitivity(
         engine=engine,
         fits=list(fits),
         variants=tuple(str(item) for item in config["project"]["variants"]),
@@ -293,17 +295,18 @@ def run_pipeline(
 
     if stage not in {"all", "manuscript", "prediction", "sensitivity", "plots", "mechanistic", "mechanistic-plots"}:
         raise PipelineError(f"Unsupported stage: {stage!r}.")
-    if estimate and stage in {"all", "mechanistic", "mechanistic-plots"}:
-        raise PipelineError('Reaction-activity analyses currently use the supplied 42 Hill fits. '
-                            'For new estimation use --estimate --stage manuscript.')
-    if stage in {"mechanistic", "mechanistic-plots"} and model_selection == "mass_action":
-        raise PipelineError('Reaction-activity maps are currently validated for Hill only.')
     if stage == "mechanistic-plots" and not run_id:
         raise PipelineError('--stage mechanistic-plots requires an existing --run-id.')
     if stage == "plots" and (estimate or not run_id):
         raise PipelineError("--stage plots requires --run-id and cannot be combined with --estimate.")
     config = load_config(config_path)
     models = _selected_models(config, model_selection)
+    reaction_activity = stage in {"mechanistic", "mechanistic-plots"} or (stage == "all" and "hill" in models)
+    if estimate and reaction_activity:
+        raise PipelineError(
+            "Reaction-activity analyses currently use the supplied 42 Hill fits. "
+            "For new Hill estimation use --estimate --stage manuscript."
+        )
     data_path = resolve_project_path(config, config["project"]["data_file"])
     results_root = resolve_project_path(config, config["project"]["results_directory"])
     chosen_run_id = _validate_run_id(run_id or _new_run_id())

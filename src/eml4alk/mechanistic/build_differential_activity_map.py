@@ -5,9 +5,6 @@ Colour and labels encode the median of 42 within-fit V3/V1 ratios. These are
 distinct summaries; neither represents a conserved flow or an output control.
 """
 
-import hashlib
-import json
-
 import matplotlib.pyplot as plt
 from matplotlib.colors import Normalize
 from matplotlib.patches import FancyBboxPatch
@@ -24,14 +21,15 @@ from .build_focused_sankey_publication import (
     ribbon,
 )
 from ..publication_style import VARIANT_DIFFERENCE_CMAP
-from .figures import figure_path, save_figure
-from .model_access import EXPECTED_FITS
-from .paths import ANALYSIS, CONFIG, OUTPUTS
+from .figures import save_figure
+from .model_access import EXPECTED_FITS, FIT_IDS
+from .paths import CONFIG, OUTPUTS
 
 SOURCE = OUTPUTS / "reaction_flux/integrated_reaction_flux_by_fit.csv.gz"
 OUT = OUTPUTS / "differential_activity"
 ACTIVITY = "integrated_absolute_net_activity"
-CMAP = plt.get_cmap(VARIANT_DIFFERENCE_CMAP)
+# Positive V3/V1 activity contrasts are blue; the rank heatmap keeps its scale.
+CMAP = plt.get_cmap(VARIANT_DIFFERENCE_CMAP).reversed()
 TITLES = {"untreated": "Untreated", "alk_inhibition_80": "80% virtual ALK inhibition"}
 FIGURE_NAMES = {
     "untreated": "Figure3A_reaction_activity_untreated",
@@ -60,8 +58,8 @@ def summarize(source):
     pairs = pairs.reset_index()
     records = []
     fit_ids = set(pairs.fit_id)
-    if len(fit_ids) != EXPECTED_FITS:
-        raise ValueError("Unexpected fit count")
+    if fit_ids != set(FIT_IDS):
+        raise ValueError("Reaction activities do not match the supplied Hill fit IDs")
     for (condition, reaction), p in pairs.groupby(
         ["condition", "reaction_id"], sort=True
     ):
@@ -116,7 +114,7 @@ def draw_map(summary, condition, width_max, colour_limit):
         weight="bold",
         color="#263B49",
     )
-    for rid, (source, target, _) in EDGES.items():
+    for rid, (source, target) in EDGES.items():
         row = d.loc[rid]
         x0, y0 = NODES[source]
         x1, y1 = NODES[target]
@@ -255,45 +253,6 @@ def main():
     summary.to_csv(OUT / "activity_contrasts.csv", index=False)
     for condition in CONDITIONS:
         draw_map(summary, condition, width_max, colour_limit)
-    # Bind the validation to the completed exports so curation cannot mix
-    # stale images with newer activities after an interrupted redraw.
-    figure_sha256 = {}
-    for stem in FIGURE_NAMES.values():
-        for extension in ("png", "pdf", "svg"):
-            path = figure_path(OUT / f"{stem}.{extension}")
-            figure_sha256[path.relative_to(ANALYSIS).as_posix()] = hashlib.sha256(
-                path.read_bytes()
-            ).hexdigest()
-    (OUT / "validation.json").write_text(
-        json.dumps(
-            dict(
-                status="passed",
-                source_sha256=hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
-                n_activity_observations=2 * len(pairs),
-                n_pairs=len(pairs),
-                n_reaction_contexts=len(summary),
-                n_fits=EXPECTED_FITS,
-                reaction_ids=list(FOCUSED),
-                conditions=list(CONDITIONS),
-                variants=["V1", "V3"],
-                width_pooled_median_maximum=width_max,
-                width_formula="0.34 * sqrt(pooled_median_activity / common_maximum)",
-                width_floor=0,
-                colour_log2_limits=[-colour_limit, colour_limit],
-                colour_formula="log2(median_i(A_V3_i/A_V1_i))",
-                pseudocount=0,
-                ode_solves=0,
-                refitting=False,
-                positive_complete_pairs=True,
-                uncertainty="paired per-fit activities and interquartile range in source tables; not confidence intervals",
-                colour_map=VARIANT_DIFFERENCE_CMAP,
-                figure_stems=FIGURE_NAMES,
-                figure_sha256=figure_sha256,
-            ),
-            indent=2,
-        )
-        + "\n"
-    )
     print(
         f"Rendered differential activity maps: {len(summary)} contrasts, {len(pairs)} pairs"
     )

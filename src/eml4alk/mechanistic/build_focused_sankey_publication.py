@@ -7,7 +7,6 @@ The layout is retained from the original PR, with complete ERBB–Shc inputs.
 from matplotlib.path import Path as MPath
 from matplotlib.patches import PathPatch
 
-FOCUSED = (3, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 25, 32, 35, 37, 39, 42, 44)
 CONDITIONS = ("untreated", "alk_inhibition_80")
 NODES = {
     "pErbB1 + PI3K": (0.65, 4.60),
@@ -38,31 +37,33 @@ NODES = {
     "pErbB2/3:pShc": (3.41, -1.45),
 }
 EDGES = {
-    3: ("pErbB1 + PI3K", "pErbB1:PI3K", "erb"),
-    4: ("pErbB1:PI3K", "pErbB1:aPI3K", "erb"),
-    5: ("pErbB1:aPI3K", "aPI3K", "erb"),
-    12: ("pErbB2/3 + PI3K", "pErbB2/3:PI3K", "erb"),
-    13: ("pErbB2/3:PI3K", "pErbB2/3:aPI3K", "erb"),
-    14: ("pErbB2/3:aPI3K", "aPI3K", "erb"),
-    20: ("pALK + PI3K", "pALK:PI3K", "alk"),
-    21: ("pALK:PI3K", "pALK:aPI3K", "alk"),
-    22: ("pALK:aPI3K", "aPI3K", "alk"),
-    42: ("aPI3K", "PIP3", "akt"),
-    44: ("PIP3", "pAKT", "akt"),
-    23: ("pALK + Shc", "pALK:Shc", "alk"),
-    24: ("pALK:Shc", "pALK:pShc", "alk"),
-    25: ("pALK:pShc", "pShc:GS", "alk"),
-    32: ("pShc:GS", "Ras-GTP", "erk"),
-    35: ("Ras-GTP", "aRaf", "erk"),
-    37: ("aRaf", "pMEK", "erk"),
-    39: ("pMEK", "pERK", "erk"),
-    6: ("pErbB1 + Shc", "pErbB1:Shc", "erb"),
-    7: ("pErbB1:Shc", "pErbB1:pShc", "erb"),
-    8: ("pErbB1:pShc", "pShc:GS", "erb"),
-    15: ("pErbB2/3 + Shc", "pErbB2/3:Shc", "erb"),
-    16: ("pErbB2/3:Shc", "pErbB2/3:pShc", "erb"),
-    17: ("pErbB2/3:pShc", "pShc:GS", "erb"),
+    3: ("pErbB1 + PI3K", "pErbB1:PI3K"),
+    4: ("pErbB1:PI3K", "pErbB1:aPI3K"),
+    5: ("pErbB1:aPI3K", "aPI3K"),
+    12: ("pErbB2/3 + PI3K", "pErbB2/3:PI3K"),
+    13: ("pErbB2/3:PI3K", "pErbB2/3:aPI3K"),
+    14: ("pErbB2/3:aPI3K", "aPI3K"),
+    20: ("pALK + PI3K", "pALK:PI3K"),
+    21: ("pALK:PI3K", "pALK:aPI3K"),
+    22: ("pALK:aPI3K", "aPI3K"),
+    42: ("aPI3K", "PIP3"),
+    44: ("PIP3", "pAKT"),
+    23: ("pALK + Shc", "pALK:Shc"),
+    24: ("pALK:Shc", "pALK:pShc"),
+    25: ("pALK:pShc", "pShc:GS"),
+    32: ("pShc:GS", "Ras-GTP"),
+    35: ("Ras-GTP", "aRaf"),
+    37: ("aRaf", "pMEK"),
+    39: ("pMEK", "pERK"),
+    6: ("pErbB1 + Shc", "pErbB1:Shc"),
+    7: ("pErbB1:Shc", "pErbB1:pShc"),
+    8: ("pErbB1:pShc", "pShc:GS"),
+    15: ("pErbB2/3 + Shc", "pErbB2/3:Shc"),
+    16: ("pErbB2/3:Shc", "pErbB2/3:pShc"),
+    17: ("pErbB2/3:pShc", "pShc:GS"),
 }
+
+FOCUSED = tuple(sorted(EDGES))
 
 
 def node_width(name):

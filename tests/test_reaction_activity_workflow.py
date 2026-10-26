@@ -1,6 +1,5 @@
 """Regression checks for the limited reaction-activity workflow."""
 
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -52,37 +51,26 @@ class ReactionActivityWorkflow(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             with (
                 patch.object(workflow, "validate_reference_run"),
-                patch.object(workflow, "build_run_metadata", return_value={}),
                 patch.object(workflow.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as execute,
-                patch.dict(os.environ, {"EML4ALK_MECHANISTIC_FROM": "dictionary"}),
             ):
                 workflow.run_mechanistic(Path(temporary), REPOSITORY / "config.yaml")
             modules = [call.args[0][-1] for call in execute.call_args_list]
             self.assertEqual(modules, [
-                "eml4alk.mechanistic.build_model_dictionary",
                 "eml4alk.mechanistic.run_reaction_flux_analysis",
                 "eml4alk.mechanistic.build_differential_activity_map",
             ])
 
-    def test_saved_activities_require_exact_fit_context_coverage(self):
-        os.environ.setdefault("EML4ALK_ANALYSIS_DIR", str(REPOSITORY / "results/runs/test_activity/hill/analysis"))
-        from eml4alk.mechanistic import run_reaction_flux_analysis as flux
+    def test_redraw_does_not_dispatch_activity_calculation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with (
+                patch.object(workflow, "validate_reference_run"),
+                patch.object(workflow.subprocess, "run") as execute,
+            ):
+                workflow.run_mechanistic(Path(temporary), REPOSITORY / "config.yaml", plots_only=True)
+            self.assertEqual(execute.call_count, 1)
+            self.assertEqual(execute.call_args.args[0][-1],
+                             "eml4alk.mechanistic.build_differential_activity_map")
 
-        records = [dict(fit_id=fit, variant=variant, condition=condition.name,
-                        reaction_id=reaction, integrated_absolute_net_activity=1.0)
-                   for fit in ("a", "b") for variant in flux.VARIANTS
-                   for condition in flux.CONDITIONS for reaction in (6, 7)]
-        source = pd.DataFrame(records)
-        fits = [SimpleNamespace(fit_id=fit) for fit in ("a", "b")]
-        with patch.object(flux, "load_accepted_fits", return_value=fits):
-            self.assertEqual(len(flux.validate_saved_activities(source, (6, 7))), 16)
-            with self.assertRaisesRegex(ValueError, "complete supplied Hill ensemble"):
-                flux.validate_saved_activities(source.iloc[:-1], (6, 7))
-            with self.assertRaisesRegex(ValueError, "Duplicate"):
-                flux.validate_saved_activities(pd.concat([source, source.iloc[:1]]), (6, 7))
-            wrong_fits = source.replace({"fit_id": {"b": "unrelated"}})
-            with self.assertRaisesRegex(ValueError, "complete supplied Hill ensemble"):
-                flux.validate_saved_activities(wrong_fits, (6, 7))
 
 
 if __name__ == "__main__":

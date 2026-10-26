@@ -11,42 +11,26 @@ from typing import Any
 
 import numpy as np
 
-from .model_access import model, reference_fits
+from .model_access import model
 
 VARIANTS = ("V1", "V3")
 TIME_SECONDS = np.arange(0.0, 1801.0, 1.0)
 NEGATIVE_STATE_TOLERANCE = -1e-6
+
 
 @dataclass(frozen=True)
 class Condition:
     """One baseline signalling context represented by the current model."""
 
     name: str
-    label: str
     with_hrg: bool
     alk_activity: float
-    color: str
-    linestyle: str
-
 
 
 CONDITIONS = (
-    Condition("untreated", "Untreated", False, 1.0, "#4d4d4d", "-"),
-    Condition("alk_inhibition_80", "ALK inhibition 80%", False, 0.2, "#08519c", "-"),
+    Condition("untreated", False, 1.0),
+    Condition("alk_inhibition_80", False, 0.2),
 )
-
-
-@dataclass(frozen=True)
-class AcceptedFit:
-    """Arrays required for one accepted ensemble member."""
-
-    fit_id: str
-    parameters: np.ndarray
-    initial_values: np.ndarray
-    b_pakt: float
-    c_perk: float
-    inhibitors: dict[str, float]
-
 
 
 def load_model_equation() -> tuple[Any, Any, Any]:
@@ -54,28 +38,6 @@ def load_model_equation() -> tuple[Any, Any, Any]:
 
     adapter = model()
     return adapter.module.DifferentialEquation, adapter.module.C, adapter.module.V
-
-
-
-def load_accepted_fits(max_fits: int | None) -> list[AcceptedFit]:
-    """Load validated upstream NPZ fits without converting species indices."""
-    fits = reference_fits()
-    if max_fits is not None:
-        if not 1 <= max_fits <= len(fits):
-            raise ValueError(f"--max-fits must be in 1..{len(fits)}")
-        fits = fits[:max_fits]
-    return [
-        AcceptedFit(
-            fit_id=f.fit_id,
-            parameters=f.parameters.copy(),
-            initial_values=f.initial_values.copy(),
-            b_pakt=f.akt_coefficient / f.viability_intercept,
-            c_perk=f.erk_coefficient / f.viability_intercept,
-            inhibitors=f.inhibitor_constants,
-        )
-        for f in fits
-    ]
-
 
 
 def apply_context(parameters, initial_values, variant, condition, C, V):

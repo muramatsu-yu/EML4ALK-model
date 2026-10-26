@@ -16,10 +16,9 @@ results/runs/*
 *.pdf
 *.svg
 
-# Explicitly curated reaction-activity figures.
-!results/reference/hill/figures/Figure3A_reaction_activity_untreated.png
-!results/reference/hill/figures/Figure3A_reaction_activity_untreated.pdf
-!results/reference/hill/figures/Figure3A_reaction_activity_untreated.svg
-!results/reference/hill/figures/Figure3B_reaction_activity_alk_inhibition_80.png
-!results/reference/hill/figures/Figure3B_reaction_activity_alk_inhibition_80.pdf
-!results/reference/hill/figures/Figure3B_reaction_activity_alk_inhibition_80.svg
+# Complete, explicitly saved manuscript figure sets.
+!results/reference/*/figures/*.png
+!results/reference/*/figures/*.pdf
+!results/reference/*/figures/*.svg
+# Validation records belong to local runs.
+results/reference/*/validation/

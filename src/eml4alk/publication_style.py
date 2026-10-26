@@ -184,21 +184,3 @@ def add_panel_label(fig, letter: str, *, x_mm: float = 1., y_mm: float = 1.) -> 
                     ha="left", va="top", fontsize=FONT["panel"], fontweight="bold")
     text.set_gid(gid)
     text.set_in_layout(False)
-
-
-def configure_publication_style():
-    """Apply the shared style and register an explicitly available Arial family."""
-    import os
-    from pathlib import Path
-    import matplotlib
-    from matplotlib import font_manager
-    directories = [Path('/mnt/c/Windows/Fonts')]
-    if os.environ.get('EML4ALK_ARIAL_DIR'):
-        directories.insert(0, Path(os.environ['EML4ALK_ARIAL_DIR']))
-    for directory in directories:
-        for name in ('arial.ttf', 'arialbd.ttf', 'ariali.ttf', 'arialbi.ttf'):
-            path = directory / name
-            if path.is_file():
-                font_manager.fontManager.addfont(str(path))
-    font_manager.findfont('Arial', fallback_to_default=False)
-    matplotlib.rcParams.update(RC)

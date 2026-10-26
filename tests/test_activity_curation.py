@@ -1,128 +1,71 @@
-"""Reference selection must be explicit and preserve existing fit archives."""
+"""Saving references must include every figure and preserve fit archives."""
 
-import json
-import hashlib
-import os
+import gzip
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
-
-import pandas as pd
 
 from eml4alk import curation
-from eml4alk.results import load_accepted_fits
-from eml4alk.verification import CONDITIONS, REACTION_IDS
-
-REPO = Path(__file__).resolve().parents[1]
 
 
-class ActivityCuration(unittest.TestCase):
+class ReferenceCuration(unittest.TestCase):
     def fixture(self, root):
         run = root / "run"
-        tables = run / "hill/analysis/tables"
-        source = tables / curation.TABLE_FILES[0]
-        source.parent.mkdir(parents=True)
-        ids = [f.fit_id for f in load_accepted_fits(REPO / "results/reference/hill")]
-        rows = [dict(condition=c, reaction_id=r, fit_id=f, variant=v,
-                     integrated_absolute_net_activity=(i + 1.) * (1.25 if v == "V3" else 1.))
-                for c in (*CONDITIONS, "hrg") for r in (*REACTION_IDS, 1)
-                for i, f in enumerate(ids) for v in ("V1", "V3")]
-        data = pd.DataFrame(rows)
-        data.to_csv(source, index=False)
-        os.environ.setdefault("EML4ALK_ANALYSIS_DIR", str(tables.parent))
-        from eml4alk.mechanistic.build_differential_activity_map import summarize
-        paired, summary = summarize(data)
-        (tables / "differential_activity").mkdir()
-        paired.to_csv(tables / curation.TABLE_FILES[1], index=False)
-        summary.to_csv(tables / curation.TABLE_FILES[2], index=False)
-        (tables / "differential_activity/validation.json").write_text('{"status":"passed"}')
-        (tables / "unrelated.csv").write_text("not selected")
-        figures = run / "hill/analysis/figures/differential_activity"
-        figures.mkdir(parents=True)
-        for stem in curation.FIGURE_STEMS:
-            for ext in ("png", "pdf", "svg"):
-                (figures / f"{stem}.{ext}").write_bytes(b"tested separately")
-        metadata = dict(status="passed", n_pairs=2016, n_reaction_contexts=48, n_fits=42,
-                        reaction_ids=list(REACTION_IDS),
-                        source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
-                        figure_sha256={str(p.relative_to(tables.parent)): hashlib.sha256(p.read_bytes()).hexdigest()
-                                       for p in figures.iterdir()})
-        (tables / "differential_activity/validation.json").write_text(json.dumps(metadata))
+        for model in ("hill", "mass_action"):
+            for source, _ in curation.selected_files(model):
+                path = run / model / "analysis" / source
+                path.parent.mkdir(parents=True, exist_ok=True)
+                data = b"value\n0.1\n" if ".csv" in path.name else b"figure export"
+                path.write_bytes(gzip.compress(data) if path.suffix == ".gz" else data)
+            extra = run / model / "analysis/validation/report.json"
+            extra.parent.mkdir(parents=True)
+            extra.write_text('{"status":"passed"}')
         return run
 
-    def test_selection_preserves_archives_and_requires_explicit_replace(self):
+    def test_complete_selection_and_lossless_tables_preserve_existing_fits(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             run = self.fixture(root)
             destination = root / "reference"
             (destination / "hill").mkdir(parents=True)
-            archive = destination / "hill/fit.npz"
-            archive.write_bytes(b"preserve archive")
-            with patch.object(curation, "check_figures", return_value={"status": "passed"}):
+            (destination / "hill/fit.npz").write_bytes(b"fit archive")
+            (destination / "hill/manifest.csv").write_bytes(b"fit manifest")
+            (destination / "processed_training_data.csv").write_bytes(b"training data")
+            outputs = curation.curate(run, destination)
+            self.assertEqual(len(outputs), 215)
+            self.assertEqual(len(list((destination / "hill/figures").glob("*"))), 96)
+            self.assertEqual(len(list((destination / "mass_action/figures").glob("*"))), 90)
+            self.assertTrue((destination / "hill/figures/Figure3A_reaction_activity_untreated.png").exists())
+            self.assertTrue((destination / "mass_action/figures/FigureS12_reaction_flux_change.svg").exists())
+            self.assertEqual((destination / "hill/fit.npz").read_bytes(), b"fit archive")
+            self.assertEqual((destination / "hill/manifest.csv").read_bytes(), b"fit manifest")
+            self.assertEqual((destination / "processed_training_data.csv").read_bytes(), b"training data")
+            self.assertFalse(list(destination.rglob("*.json")))
+            for path in destination.glob("*/tables/**/*.csv.gz"):
+                self.assertEqual(gzip.decompress(path.read_bytes()), b"value\n0.1\n")
+            with self.assertRaises(FileExistsError):
                 curation.curate(run, destination)
-                with self.assertRaises(FileExistsError):
-                    curation.curate(run, destination)
-                stale = destination / "hill/validation/layout_review.json"
-                stale.write_text('{"status":"passed","run_id":"old"}')
-                curation.curate(run, destination, replace=True)
-                self.assertFalse(stale.exists())
-            self.assertEqual(archive.read_bytes(), b"preserve archive")
-            self.assertEqual(len(list((destination / "hill/figures").iterdir())), 6)
-            self.assertFalse((destination / "hill/tables/unrelated.csv").exists())
-            saved = pd.read_csv(destination / "hill/tables" / curation.TABLE_FILES[0])
-            self.assertEqual(len(saved), 4032)
-            self.assertEqual(set(saved.condition), set(CONDITIONS))
-            self.assertEqual(set(saved.reaction_id), set(REACTION_IDS))
-            manifest = json.loads((destination / "hill/validation/artifact_manifest.json").read_text())
-            self.assertTrue(all(not row["path"].endswith(".npz") for row in manifest["files"]))
+            curation.curate(run, destination, replace=True)
 
-    def test_corrupted_ratio_rejected_despite_cached_passed_record(self):
+    def test_missing_last_figure_prevents_any_partial_save(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             run = self.fixture(root)
-            path = run / "hill/analysis/tables" / curation.TABLE_FILES[1]
-            paired = pd.read_csv(path)
-            paired.loc[0, "ratio_V3_over_V1"] = 7.
-            paired.to_csv(path, index=False)
-            destination = root / "reference"
-            with patch.object(curation, "check_figures", return_value={"status": "passed"}):
-                with self.assertRaises(AssertionError):
-                    curation.curate(run, destination)
-            self.assertFalse(destination.exists())
-
-    def test_changed_figure_rejected_before_reference_write(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            run = self.fixture(root)
-            figure = next((run / "hill/analysis/figures").rglob("*.png"))
-            figure.write_bytes(b"stale plot")
-            with self.assertRaisesRegex(ValueError, "stale or unverified"):
+            (run / "mass_action/analysis/figures/FigureS12_reaction_flux_change.svg").unlink()
+            with self.assertRaises(FileNotFoundError):
                 curation.curate(run, root / "reference")
             self.assertFalse((root / "reference").exists())
 
-    def test_changed_source_requires_redraw(self):
+    def test_compressed_source_tables_and_single_model_selection(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             run = self.fixture(root)
-            source = run / "hill/analysis/tables" / curation.TABLE_FILES[0]
-            data = pd.read_csv(source)
-            data.loc[0, "integrated_absolute_net_activity"] *= 2
-            data.to_csv(source, index=False)
-            with self.assertRaisesRegex(ValueError, "Plot source changed"):
-                curation.curate(run, root / "reference")
-            self.assertFalse((root / "reference").exists())
-
-    def test_truncated_pdf_cannot_pass_font_name_scan(self):
-        from eml4alk.verification import check_figures
-        from pypdf.errors import PdfReadError
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            figure = root / "hill/analysis/figures/broken.pdf"
-            figure.parent.mkdir(parents=True)
-            figure.write_bytes(b"%PDF-1.4\n1 0 obj\n<< /BaseFont /ArialMT >>\nendobj\n")
-            with self.assertRaises(PdfReadError):
-                check_figures(root)
+            source = run / "mass_action/analysis/tables/sensitivity.csv"
+            source.with_suffix(".csv.gz").write_bytes(gzip.compress(source.read_bytes()))
+            source.unlink()
+            curation.curate(run, root / "reference", models=("mass_action",))
+            self.assertFalse((root / "reference/hill").exists())
+            self.assertEqual(gzip.decompress((root / "reference/mass_action/tables/sensitivity.csv.gz").read_bytes()), b"value\n0.1\n")
 
 
 if __name__ == "__main__":

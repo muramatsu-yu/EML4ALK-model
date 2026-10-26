@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .publication_style import (
-    FONT, MM, FULL_WIDTH, HALF_WIDTH, figure_size,
+    FONT, MM, FULL_WIDTH, HALF_WIDTH, RC, figure_size,
     add_colorbar_end_labels, add_panel_label, add_pathway_legend, color_target_labels,
 )
 
@@ -25,8 +25,7 @@ from .simulation import PROTEIN_INTEGRAL_POOLS, TimeCourses
 
 
 # Apply the shared publication typography and export settings.
-from .publication_style import configure_publication_style
-configure_publication_style()
+matplotlib.rcParams.update(RC)
 
 
 def _save(fig: plt.Figure, output_stem: Path, formats: Sequence[str], dpi: int) -> list[Path]:
@@ -425,7 +424,7 @@ def _viability_parameter_figure(parameter_table: pd.DataFrame, title: str) -> pl
     coefficients = parameters.drop(columns="intercept")
     values = coefficients.to_numpy(dtype=float).T
     if not values.size or not np.all(np.isfinite(values) & (values > 0)):
-        raise ValueError("Viability coefficients must be finite and positive for this plot.")
+        raise ValueError(f"Viability coefficients must be finite and positive for this plot.")
     log_scale = parameters["intercept"].eq(-1).all()
     if not log_scale:
         values = coefficients.mul(parameters["intercept"], axis="index").to_numpy(dtype=float).T

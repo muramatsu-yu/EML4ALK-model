@@ -3,7 +3,6 @@
 import os
 from pathlib import Path
 from ..config import load_config, resolve_project_path
-from ..publication_style import configure_publication_style
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 CONFIG_PATH = Path(
@@ -17,16 +16,10 @@ if "EML4ALK_ANALYSIS_DIR" not in os.environ:
 ANALYSIS = Path(os.environ["EML4ALK_ANALYSIS_DIR"]).resolve()
 OUTPUTS = ANALYSIS / "tables"
 FIGURES = ANALYSIS / "figures"
-VALIDATION = ANALYSIS / "validation"
 REFERENCE_FITS = (
     resolve_project_path(CONFIG, CONFIG["project"]["results_directory"])
     / "reference/hill"
 )
-WORKSPACE = REPOSITORY
-DATA = REPOSITORY / "data"
-ACCEPTED_FITS = REFERENCE_FITS
-MODEL_SOURCE = REPOSITORY / "models/hill"
-RANKING_SOURCE = REPOSITORY / "src/eml4alk"
 DYNAMICS_TOLERANCE = float(CONFIG["simulation"]["solver"]["dynamics_tolerance"])
 if CONFIG["simulation"]["solver"]["method"] != "BDF":
     raise ValueError("Mechanistic analyses currently require the BDF solver.")
@@ -38,19 +31,4 @@ if tuple(
     raise ValueError(
         "Mechanistic analyses currently require 0–1800 seconds at 1-second sampling."
     )
-MODEL_DICTIONARY_OUTPUT = OUTPUTS / "model_dictionary"
 REACTION_FLUX_OUTPUT = OUTPUTS / "reaction_flux"
-
-
-def ensure_output_directories():
-    for path in (
-        OUTPUTS,
-        FIGURES,
-        VALIDATION,
-        MODEL_DICTIONARY_OUTPUT,
-        REACTION_FLUX_OUTPUT,
-    ):
-        path.mkdir(parents=True, exist_ok=True)
-
-
-configure_publication_style()

@@ -1,1 +1,1 @@
-"""Additional Hill-model activity, control and mechanism analyses."""
+"""Hill-model reaction activities and paired variant comparison maps."""

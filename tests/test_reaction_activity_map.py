@@ -29,13 +29,13 @@ class ReactionActivityMap(unittest.TestCase):
             {
                 "condition": condition,
                 "reaction_id": reaction,
-                "fit_id": fit,
+                "fit_id": fit_id,
                 "variant": variant,
                 self.maps.ACTIVITY: float(fit if variant == "V1" else 43 - fit),
             }
             for condition in self.maps.CONDITIONS
             for reaction in self.maps.FOCUSED
-            for fit in range(1, 43)
+            for fit, fit_id in enumerate(self.maps.FIT_IDS, start=1)
             for variant in ("V1", "V3")
         )
 
@@ -60,6 +60,28 @@ class ReactionActivityMap(unittest.TestCase):
             with self.subTest(value=invalid), self.assertRaises(ValueError):
                 self.maps.summarize(bad)
 
+    def test_same_size_unrelated_ensemble_is_rejected(self):
+        source = self.activities().replace(
+            {"fit_id": {self.maps.FIT_IDS[0]: "unrelated_fit"}}
+        )
+        with self.assertRaisesRegex(ValueError, "supplied Hill fit IDs"):
+            self.maps.summarize(source)
+
+    def test_stronger_v3_is_blue_and_weaker_v3_is_red(self):
+        norm = self.maps.Normalize(-2, 2)
+        stronger = self.maps.CMAP(norm(np.log2(2.0)))
+        weaker = self.maps.CMAP(norm(np.log2(0.5)))
+        self.assertGreater(stronger[2], stronger[0])
+        self.assertGreater(weaker[0], weaker[2])
+
+    def test_activity_integrates_absolute_rate_before_time_integration(self):
+        from eml4alk.mechanistic.run_reaction_flux_analysis import integrated_activity
+
+        # A constant negative rate still has positive activity. A rate changing
+        # linearly from -1 to +1 has zero signed integral but 900 units of activity.
+        rates = np.vstack([-np.ones(1801), np.linspace(-1.0, 1.0, 1801)])
+        np.testing.assert_allclose(integrated_activity(rates), [1800.0, 900.0])
+
     def test_both_erbb_shc_routes_reach_shared_gs(self):
         for receptor, reactions in (("pErbB1", (6, 7, 8)), ("pErbB2/3", (15, 16, 17))):
             expected = [f"{receptor} + Shc", f"{receptor}:Shc", f"{receptor}:pShc", "pShc:GS"]
@@ -67,7 +89,7 @@ class ReactionActivityMap(unittest.TestCase):
             self.assertEqual(actual, list(zip(expected, expected[1:])))
         self.assertEqual(set(self.maps.EDGES), set(self.maps.FOCUSED))
 
-    def test_partial_export_configuration_cannot_reuse_stale_formats(self):
+    def test_network_requires_all_three_output_formats(self):
         with (
             patch.dict(self.maps.CONFIG["plotting"], {"formats": ["png"]}),
             patch.object(self.maps.pd, "read_csv") as read_source,

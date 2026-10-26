@@ -4,9 +4,9 @@ from functools import lru_cache
 import numpy as np
 from ..simulation import ModelAdapter
 from ..results import load_accepted_fits
-from .paths import REPOSITORY, REFERENCE_FITS, CONFIG
+from .paths import REFERENCE_FITS, CONFIG
 
-MODEL_DIR = REPOSITORY / "models/hill"
+EXPECTED_FITS = 42
 
 
 @lru_cache(maxsize=1)
@@ -22,6 +22,8 @@ def reference_fits():
         expected_model="hill",
         expected_threshold=CONFIG["estimation"]["rmse_threshold"],
     )
+    if len(fits) != EXPECTED_FITS:
+        raise ValueError("Reaction activities require the supplied 42 Hill fits.")
     for fit in fits:
         if (
             fit.parameter_names != adapter.parameter_names
@@ -41,19 +43,11 @@ def reference_fits():
     return tuple(fits)
 
 
-EXPECTED_FITS = len(reference_fits())
-N_PARAMETERS = len(model().parameter_names)
-N_SPECIES = len(model().species_names)
+FIT_IDS = tuple(fit.fit_id for fit in reference_fits())
 REACTION_IDS = tuple(
     sorted(
         model().equation.flux(
             0, model().default_initial_values(), model().default_parameters()
         )
     )
-)
-N_REACTIONS = len(REACTION_IDS)
-ACTIVE_REACTIONS = tuple(r for r in REACTION_IDS if r not in (52, 53, 54, 55))
-N_ACTIVE_REACTIONS = len(ACTIVE_REACTIONS)
-N_CALIBRATION_VARIABLES = (
-    len(model().estimated_parameter_names) + len(model().estimated_initial_names) + 7
 )
