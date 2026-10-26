@@ -1,0 +1,14 @@
+{
+  "compared": "All 42 Hill fits; matched definitions and conditions only",
+  "dose_rows": 55776,
+  "dose_max_absolute_difference_pp": 0.0,
+  "pair_remaining_activities": [
+    0.5,
+    0.9
+  ],
+  "not_compared": [
+    "80% pair inhibition: outside the historical 50\u201395% remaining-activity grid",
+    "Mass-action outputs: no historical saved analysis supplied",
+    "Student parameter sensitivity: differs from historical reaction-level control"
+  ]
+}

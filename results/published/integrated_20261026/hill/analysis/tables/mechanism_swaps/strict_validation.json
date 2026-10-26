@@ -1,0 +1,17 @@
+{
+  "selected_fit_ids": [
+    "fit_seed003",
+    "fit_seed041",
+    "fit_seed016",
+    "fit_seed045"
+  ],
+  "selection": "first seed; smallest/largest untreated pAKT contrast; largest recruitment-only residual",
+  "n_additional_ode_solves": 192,
+  "solver": "unaugmented original RHS, BDF",
+  "rtol": 1e-08,
+  "atol": 1e-10,
+  "maximum_signal_relative_difference": 2.2306700470098306e-06,
+  "maximum_absolute_control_difference": 1.9648609557831875e-05,
+  "maximum_absolute_log2_gap_difference": 2.493577248130485e-06,
+  "n_one_percent_signal_closure_classification_changes": 0
+}

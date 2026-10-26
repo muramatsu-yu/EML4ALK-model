@@ -1,0 +1,12 @@
+{
+  "code_commit": "8c0c13f8db53c6c69abc245b736748717346c026",
+  "mechanistic_redraw": "completed",
+  "pair_table_mappings_verified": 20,
+  "pipeline_regression_tests": 4,
+  "python_static_analysis": "Ruff F checks passed",
+  "raw_mechanistic_results": "byte-identical to integrated_20261016",
+  "serial_parallel_exact_rows": 220,
+  "status": "passed",
+  "student_redraw": "both models completed",
+  "unchanged_scientific_function_class_asts": 126
+}

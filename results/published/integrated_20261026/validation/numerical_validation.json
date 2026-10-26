@@ -1,0 +1,47 @@
+{
+  "mechanistic": {
+    "activity": 22680,
+    "baseline": 1008,
+    "control": 6888,
+    "differential_activity_contrasts": 40,
+    "swap_control": 5376,
+    "swaps": 672
+  },
+  "models": {
+    "hill": {
+      "accepted_fits": 42,
+      "dose_predictions": 55776,
+      "pair_predictions_per_strength": 16800,
+      "sensitivity_rows": 6132
+    },
+    "mass_action": {
+      "accepted_fits": 43,
+      "dose_predictions": 57104,
+      "pair_predictions_per_strength": 17200,
+      "sensitivity_rows": 6106
+    }
+  },
+  "preprocessing": {
+    "maximum_absolute_difference_pp": 0.0,
+    "n_positive_targets": 340,
+    "rmse_difference_pp": 0.0
+  },
+  "status": "passed",
+  "strict_mechanism_validation": {
+    "atol": 1e-10,
+    "maximum_absolute_control_difference": 1.9648609557831875e-05,
+    "maximum_absolute_log2_gap_difference": 2.493577248130485e-06,
+    "maximum_signal_relative_difference": 2.2306700470098306e-06,
+    "n_additional_ode_solves": 192,
+    "n_one_percent_signal_closure_classification_changes": 0,
+    "rtol": 1e-08,
+    "selected_fit_ids": [
+      "fit_seed003",
+      "fit_seed041",
+      "fit_seed016",
+      "fit_seed045"
+    ],
+    "selection": "first seed; smallest/largest untreated pAKT contrast; largest recruitment-only residual",
+    "solver": "unaugmented original RHS, BDF"
+  }
+}
