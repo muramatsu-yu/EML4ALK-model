@@ -294,10 +294,10 @@ def run_pipeline(
     if stage not in {"all", "manuscript", "prediction", "sensitivity", "plots", "mechanistic", "mechanistic-plots"}:
         raise PipelineError(f"Unsupported stage: {stage!r}.")
     if estimate and stage in {"all", "mechanistic", "mechanistic-plots"}:
-        raise PipelineError('Additional mechanistic analyses currently use the supplied 42 Hill fits. '
+        raise PipelineError('Reaction-activity analyses currently use the supplied 42 Hill fits. '
                             'For new estimation use --estimate --stage manuscript.')
     if stage in {"mechanistic", "mechanistic-plots"} and model_selection == "mass_action":
-        raise PipelineError('Additional mechanistic analyses are currently validated for Hill only.')
+        raise PipelineError('Reaction-activity maps are currently validated for Hill only.')
     if stage == "mechanistic-plots" and not run_id:
         raise PipelineError('--stage mechanistic-plots requires an existing --run-id.')
     if stage == "plots" and (estimate or not run_id):
@@ -310,11 +310,14 @@ def run_pipeline(
     run_root = results_root / "runs" / chosen_run_id
     if run_id is None and (run_root.exists() or run_root.is_symlink()):
         raise PipelineError(f"A run already exists for this timestamp: {run_root}. Retry or supply --run-id.")
+    if stage == "all" and "hill" in models:
+        from .mechanistic.workflow import validate_reference_run
+        validate_reference_run(run_root, config_path)
     if stage == "plots":
         return _replot_saved_run(run_root, models, config)
     if stage in {"mechanistic", "mechanistic-plots"}:
         if "hill" not in models:
-            raise PipelineError("Additional mechanistic analyses require the Hill model.")
+            raise PipelineError("Reaction-activity maps require the Hill model.")
         if stage == "mechanistic-plots" and not (run_root / "hill/analysis/tables").is_dir():
             raise PipelineError(f"Missing saved Hill analysis: {run_root}. Run the analysis first.")
         from .mechanistic.workflow import run_mechanistic

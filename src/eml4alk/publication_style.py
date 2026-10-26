@@ -1,5 +1,14 @@
 """Shared figure dimensions, typography, pathway colors and panel labels."""
 
+import math
+import re
+
+from matplotlib.text import Text
+from matplotlib.transforms import IdentityTransform
+
+
+VARIANT_DIFFERENCE_CMAP = "coolwarm"
+
 MM = 1 / 25.4
 FULL_WIDTH = 180.0
 HALF_WIDTH = 88.0
@@ -57,11 +66,85 @@ TARGET_COLORS = {target: PATHWAY_COLORS[pathway]
                  for pathway, targets in PATHWAY_TARGETS.items() for target in targets}
 
 
+# The saved flux control label uses ALK without its phosphorylation prefix.
+_LABEL_TARGET_COLORS = {**TARGET_COLORS, "ALK": TARGET_COLORS["pALK"]}
+_TARGET_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9_])(" + "|".join(map(re.escape, _LABEL_TARGET_COLORS)) + r")(?![A-Za-z0-9_])"
+)
+
+
+def _target_label_parts(text: str, default_color):
+    """Keep separators and annotations verbatim, coloring only exact target tokens."""
+    end = 0
+    for match in _TARGET_PATTERN.finditer(text):
+        if match.start() > end:
+            yield text[end:match.start()], default_color
+        yield match.group(), _LABEL_TARGET_COLORS[match.group()]
+        end = match.end()
+    if end < len(text):
+        yield text[end:], default_color
+
+
+class _PathwayText(Text):
+    """A normal tick label whose target tokens are drawn in pathway colors.
+
+    The complete Text remains responsible for measurement and alignment. Only
+    drawing is split, using its renderer-computed baseline so rotation, tight
+    layout and vector exports retain the original label geometry.
+    """
+
+    def draw(self, renderer):
+        if not self.get_visible() or not self.get_text():
+            return
+        # These labels are literal one-line identifiers, never TeX/mathtext.
+        if self.get_usetex() or "\n" in self.get_text() or "$" in self.get_text():
+            return super().draw(renderer)
+        # Text exposes no public baseline-layout API. Reuse its own layout
+        # rather than approximating the rotation/alignment from a bounding box.
+        _, layout, _ = self._get_layout(renderer)
+        origin = self.get_transform().transform(self.get_unitless_position())
+        x, y = origin + layout[0][2:]
+        angle = math.radians(self.get_rotation())
+        prefix = ""
+        for part, color in _target_label_parts(self.get_text(), self.get_color()):
+            advance = renderer.get_text_width_height_descent(
+                prefix, self.get_fontproperties(), ismath=False
+            )[0] if prefix else 0.0
+            fragment = Text()
+            fragment.update_from(self)
+            fragment.set_figure(self.get_figure())
+            fragment.set_transform(IdentityTransform())
+            fragment.set_position((x + advance * math.cos(angle),
+                                   y + advance * math.sin(angle)))
+            fragment.set_text(part)
+            fragment.set_color(color)
+            fragment.set_horizontalalignment("left")
+            fragment.set_verticalalignment("baseline")
+            fragment.set_rotation(self.get_rotation())
+            fragment.set_rotation_mode("anchor")
+            fragment.draw(renderer)
+            prefix += part
+        self.stale = False
+
+
 def color_target_labels(ax) -> None:
-    """Color exact single-protein tick labels with the public Text.set_color API."""
-    for label in ax.get_xticklabels() + ax.get_yticklabels():
-        if label.get_text() in TARGET_COLORS:
-            label.set_color(TARGET_COLORS[label.get_text()])
+    """Color each target in tick labels, retaining original text and placement."""
+    for axis in (ax.xaxis, ax.yaxis):
+        for tick in axis.get_major_ticks() + axis.get_minor_ticks():
+            for attr in ("label1", "label2"):
+                label = getattr(tick, attr)
+                text = label.get_text()
+                if text in TARGET_COLORS:
+                    label.set_color(TARGET_COLORS[text])
+                elif _TARGET_PATTERN.search(text) and not isinstance(label, _PathwayText):
+                    colored = _PathwayText()
+                    colored.update_from(label)
+                    colored.set_text(text)
+                    colored.set_position(label.get_position())
+                    colored.set_rotation_mode(label.get_rotation_mode())
+                    colored.set_figure(label.get_figure())
+                    colored.axes = label.axes
+                    setattr(tick, attr, colored)
 
 
 def add_pathway_legend(fig, *, y: float, targets=None) -> None:
@@ -69,9 +152,8 @@ def add_pathway_legend(fig, *, y: float, targets=None) -> None:
     from matplotlib.lines import Line2D
 
     if targets is not None:
-        targets = {part for label in targets for part in str(label).split(" + ")}
-        if any(label.startswith("pALK only (") and label.endswith("%)") for label in targets):
-            targets.add("pALK")
+        targets = {"pALK" if match.group() == "ALK" else match.group()
+                   for label in targets for match in _TARGET_PATTERN.finditer(str(label))}
     handles = [Line2D([], [], color=color, linewidth=1.5, label=pathway)
                for pathway, color in PATHWAY_COLORS.items()
                if targets is None or not targets.isdisjoint(PATHWAY_TARGETS[pathway])]

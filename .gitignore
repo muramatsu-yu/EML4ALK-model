@@ -16,7 +16,10 @@ results/runs/*
 *.pdf
 *.svg
 
-# Curated, reproducible numerical results and manuscript-style figure exports.
-!results/published/**/*.png
-!results/published/**/*.pdf
-!results/published/**/*.svg
+# Explicitly curated reaction-activity figures.
+!results/reference/hill/figures/Figure3A_reaction_activity_untreated.png
+!results/reference/hill/figures/Figure3A_reaction_activity_untreated.pdf
+!results/reference/hill/figures/Figure3A_reaction_activity_untreated.svg
+!results/reference/hill/figures/Figure3B_reaction_activity_alk_inhibition_80.png
+!results/reference/hill/figures/Figure3B_reaction_activity_alk_inhibition_80.pdf
+!results/reference/hill/figures/Figure3B_reaction_activity_alk_inhibition_80.svg

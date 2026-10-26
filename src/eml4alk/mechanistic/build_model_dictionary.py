@@ -638,98 +638,15 @@ def build_catalogs() -> dict[str, list[dict[str, Any]]]:
 def main() -> int:
     ensure_output_directories()
     catalogs = build_catalogs()
-    specifications = {
-        "parameter_catalog.csv": (
-            catalogs["parameters"],
-            [
-                "parameter_index",
-                "parameter",
-                "default_value",
-                "default_expression",
-                "calibration_status",
-                "shared_from",
-                "variant_scope",
-                "reaction_ids",
-                "units",
-                "source",
-            ],
-        ),
-        "species_catalog.csv": (
-            catalogs["species"],
-            [
-                "species_index",
-                "species",
-                "default_initial_value",
-                "default_expression",
-                "initial_value_status",
-                "variant_scope",
-                "rate_law_reaction_ids",
-                "stoichiometry_reaction_ids",
-                "units",
-                "source",
-            ],
-        ),
-        "reaction_catalog.csv": (
-            catalogs["reactions"],
-            [
-                "reaction_id",
-                "organizational_group",
-                "nominal_ode_equation",
-                "stoichiometric_changes",
-                "rate_law",
-                "parameter_names",
-                "state_names_in_rate_law",
-                "signed_net_flux",
-                "all_referenced_parameters_zero_at_default",
-                "rate_law_source",
-                "stoichiometry_source",
-            ],
-        ),
-        "parameter_reaction_map.csv": (
-            catalogs["parameter_reaction_map"],
-            [
-                "parameter",
-                "reaction_id",
-                "organizational_group",
-                "calibration_status",
-                "rate_law",
-                "source",
-            ],
-        ),
-        "virtual_target_catalog.csv": (
-            catalogs["virtual_targets"],
-            [
-                "virtual_target",
-                "effect_type",
-                "parameter_names",
-                "readout_species",
-                "interpretation_limit",
-                "source",
-            ],
-        ),
-        "observable_catalog.csv": (
-            catalogs["observables"],
-            ["observable", "mathematical_definition", "temporal_use", "role", "source"],
-        ),
-        "calibration_variable_catalog.csv": (
-            catalogs["calibration_variables"],
-            [
-                "variable",
-                "variable_type",
-                "optimization_level",
-                "storage_component",
-                "source",
-            ],
-        ),
-    }
-    for filename, (rows, fields) in specifications.items():
-        write_csv(MODEL_DICTIONARY_OUTPUT / filename, rows, fields)
-
-    print("Step 1 model dictionary generated without solving the ODE model.")
-    print(f"Output directory: {MODEL_DICTIONARY_OUTPUT}")
-    print(
-        f"Catalogs: {N_PARAMETERS} parameters, {N_SPECIES} species, {N_REACTIONS} reactions, {N_CALIBRATION_VARIABLES} fitted variables."
-    )
+    fields = [
+        "reaction_id", "organizational_group", "nominal_ode_equation",
+        "stoichiometric_changes", "rate_law", "parameter_names",
+        "state_names_in_rate_law", "signed_net_flux",
+        "all_referenced_parameters_zero_at_default", "rate_law_source",
+        "stoichiometry_source",
+    ]
+    write_csv(MODEL_DICTIONARY_OUTPUT / "reaction_catalog.csv", catalogs["reactions"], fields)
+    print(f"Reaction catalog generated without ODE solves: {MODEL_DICTIONARY_OUTPUT}")
     return 0
 
 

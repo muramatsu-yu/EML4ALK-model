@@ -1,0 +1,22 @@
+{
+  "status": "passed",
+  "files": 6,
+  "counts": {
+    ".png": 2,
+    ".pdf": 2,
+    ".svg": 2
+  },
+  "pdf_fonts": [
+    "CWKGXT+Arial-BoldMT",
+    "CWKGXT+ArialMT"
+  ],
+  "issues": [],
+  "checks": [
+    "PNG decoding",
+    "SVG XML parsing",
+    "strict PDF parsing and content-stream decoding",
+    "embedded PDF font names",
+    "SVG fallback-font scan"
+  ],
+  "layout_review": "Text placement requires a separate visual review; this check covers file formats and fonts."
+}

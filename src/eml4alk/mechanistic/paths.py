@@ -39,12 +39,7 @@ if tuple(
         "Mechanistic analyses currently require 0–1800 seconds at 1-second sampling."
     )
 MODEL_DICTIONARY_OUTPUT = OUTPUTS / "model_dictionary"
-BASELINE_ENSEMBLE_OUTPUT = OUTPUTS / "baseline_ensemble"
 REACTION_FLUX_OUTPUT = OUTPUTS / "reaction_flux"
-REACTION_SANKEY_OUTPUT = OUTPUTS / "reaction_flux_sankey"
-REACTION_CONTROL_OUTPUT = OUTPUTS / "reaction_control"
-STRONG_REACTION_INHIBITION_OUTPUT = OUTPUTS / "strong_reaction_inhibition"
-PARAMETER_ASSOCIATION_OUTPUT = OUTPUTS / "parameter_association"
 
 
 def ensure_output_directories():
@@ -53,12 +48,7 @@ def ensure_output_directories():
         FIGURES,
         VALIDATION,
         MODEL_DICTIONARY_OUTPUT,
-        BASELINE_ENSEMBLE_OUTPUT,
         REACTION_FLUX_OUTPUT,
-        REACTION_SANKEY_OUTPUT,
-        REACTION_CONTROL_OUTPUT,
-        STRONG_REACTION_INHIBITION_OUTPUT,
-        PARAMETER_ASSOCIATION_OUTPUT,
     ):
         path.mkdir(parents=True, exist_ok=True)
 

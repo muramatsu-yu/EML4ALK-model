@@ -47,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--stage",
         choices=("all", "manuscript", "prediction", "sensitivity", "plots", "mechanistic", "mechanistic-plots"),
         default="all",
-        help="limit downstream work; plots and mechanistic-plots require an existing --run-id",
+        help="limit downstream work; mechanistic runs reaction activity; plots stages require an existing --run-id",
     )
     parser.add_argument(
         "--config",
@@ -64,7 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--workers", type=int, default=1, help="independent fit workers (default: 1)")
     parser.add_argument("--mechanistic-from", default="dictionary",
                         choices=tuple(name for name, _ in STAGES),
-                        help="resume additional analyses at a named stage")
+                        help="resume reaction-activity analysis at a named stage")
     return parser
 
 

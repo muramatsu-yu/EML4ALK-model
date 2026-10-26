@@ -9,7 +9,7 @@ import hashlib
 import json
 
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.colors import Normalize
 from matplotlib.patches import FancyBboxPatch
 import numpy as np
 import pandas as pd
@@ -23,17 +23,20 @@ from .build_focused_sankey_publication import (
     node_width,
     ribbon,
 )
-from .figures import save_figure
+from ..publication_style import VARIANT_DIFFERENCE_CMAP
+from .figures import figure_path, save_figure
 from .model_access import EXPECTED_FITS
-from .paths import OUTPUTS
+from .paths import ANALYSIS, CONFIG, OUTPUTS
 
 SOURCE = OUTPUTS / "reaction_flux/integrated_reaction_flux_by_fit.csv.gz"
 OUT = OUTPUTS / "differential_activity"
 ACTIVITY = "integrated_absolute_net_activity"
-CMAP = LinearSegmentedColormap.from_list(
-    "variant_activity", ["#B35806", "#B6B6B6", "#2166AC"]
-)
+CMAP = plt.get_cmap(VARIANT_DIFFERENCE_CMAP)
 TITLES = {"untreated": "Untreated", "alk_inhibition_80": "80% virtual ALK inhibition"}
+FIGURE_NAMES = {
+    "untreated": "Figure3A_reaction_activity_untreated",
+    "alk_inhibition_80": "Figure3B_reaction_activity_alk_inhibition_80",
+}
 MAX_WIDTH = 0.34
 
 
@@ -94,7 +97,9 @@ def summarize(source):
 def draw_map(summary, condition, width_max, colour_limit):
     d = summary[summary.condition.eq(condition)].set_index("reaction_id")
     norm = Normalize(-colour_limit, colour_limit)
-    fig, ax = plt.subplots(figsize=(13.3, 8.8))
+    # Preserve the network coordinate scale after removing the footer. Only
+    # the lower ERBB inputs need extra space for their complete Shc routes.
+    fig, ax = plt.subplots(figsize=(13.3, 7.65))
     ax.text(
         0.23,
         5.55,
@@ -134,7 +139,8 @@ def draw_map(summary, condition, width_max, colour_limit):
         ax.patches[-1].set_alpha(1.0)
         tx, ty = (x0 + x1) / 2, (y0 + y1) / 2 + 0.46
         if rid in (8, 17):
-            tx, ty = x0 + 0.27, y0 + 0.23
+            # Keep both converging ERBB links visible behind their labels.
+            tx, ty = 4.60, y0 + 0.23
         if rid in (5, 14, 22):
             tx, ty = 4.12, {5: 4.40, 14: 3.73, 22: 2.36}[rid]
         ax.text(
@@ -168,7 +174,6 @@ def draw_map(summary, condition, width_max, colour_limit):
         ax.text(
             x, y, label, ha="center", va="center", fontsize=8, color="#263B49", zorder=5
         )
-    ax.text(0.25, -0.5, "ERBB inputs", fontsize=9, color="#637581")
 
     # A colour bar drawn in network coordinates preserves the explicit layout
     # through the shared manuscript-size exporter.
@@ -191,8 +196,8 @@ def draw_map(summary, condition, width_max, colour_limit):
         x = left + (value + colour_limit) / (2 * colour_limit) * (right - left)
         ax.plot([x, x], [bottom, bottom - 0.06], color="#637581", lw=0.6)
         ax.text(x, bottom - 0.18, f"{2**value:g}×", ha="center", va="top", fontsize=8)
-    ax.text(left, 4.10, "Lower in V3", ha="left", fontsize=8, color="#B35806")
-    ax.text(right, 4.10, "Higher in V3", ha="right", fontsize=8, color="#2166AC")
+    ax.text(left, 4.10, "Lower in V3", ha="left", fontsize=8, color=CMAP(0.0))
+    ax.text(right, 4.10, "Higher in V3", ha="right", fontsize=8, color=CMAP(1.0))
     ax.text(
         8.3,
         5.18,
@@ -220,7 +225,7 @@ def draw_map(summary, condition, width_max, colour_limit):
             "#637581",
         )
         ax.text(x + 0.3, -0.85, str(value), ha="center", fontsize=8, color="#637581")
-    ax.set(xlim=(-0.2, 11), ylim=(-1.12, 5.95))
+    ax.set(xlim=(-0.2, 11), ylim=(-1.83, 5.95))
     ax.axis("off")
     fig.suptitle(
         f"Variant differences along signalling routes  |  {TITLES[condition]}",
@@ -230,91 +235,16 @@ def draw_map(summary, condition, width_max, colour_limit):
         weight="bold",
         color="#263B49",
     )
-    fig.text(
-        0.04,
-        0.13,
-        "42 paired fits · activity = integral of |net rate| over 0–30 min · common width and colour scales across conditions",
-        fontsize=8,
-        color="#51616D",
-    )
-    fig.text(
-        0.04,
-        0.07,
-        "Colour uses a log-base-2 scale for the median paired ratio; labels show the ratio. Width uses the square root of pooled median activity.\n"
-        "Activity is in model concentration units; width is transformed, with no minimum-width floor.\n"
-        "Selected signalling influence, not conserved flow or output control. Arrows show the nominal forward route, not every fit's net direction.\n"
-        "Ensemble variability is shown in the paired-distribution plot and source table.",
-        fontsize=7.5,
-        color="#637581",
-        va="top",
-    )
-    fig.subplots_adjust(left=0.025, right=0.995, top=0.91, bottom=0.24)
-    save_figure(fig, OUT / f"differential_activity_{condition}.png")
-    plt.close(fig)
-
-
-def draw_distributions(pairs, summary, colour_limit):
-    order = [3, 4, 5, 12, 13, 14, 20, 21, 22, 42, 44, 23, 24, 25, 8, 17, 32, 35, 37, 39]
-    norm = Normalize(-colour_limit, colour_limit)
-    fig, axes = plt.subplots(1, 2, figsize=(12, 12), sharey=True)
-    for ax, condition in zip(axes, CONDITIONS):
-        s = summary[summary.condition.eq(condition)].set_index("reaction_id")
-        for j, rid in enumerate(order):
-            values = pairs.loc[
-                pairs.condition.eq(condition) & pairs.reaction_id.eq(rid),
-                "ratio_V3_over_V1",
-            ].to_numpy()
-            row = s.loc[rid]
-            colour = CMAP(norm(row.log2_median_paired_ratio))
-            ax.scatter(
-                values,
-                j + np.linspace(-0.13, 0.13, len(values)),
-                color=colour,
-                s=12,
-                alpha=0.4,
-                linewidths=0,
-            )
-            ax.plot(
-                [row.q25_paired_ratio, row.q75_paired_ratio], [j, j], lw=2, color=colour
-            )
-            ax.scatter(
-                row.median_paired_ratio,
-                j,
-                s=28,
-                color=colour,
-                edgecolor="white",
-                zorder=4,
-            )
-        ax.axvline(1, ls="--", color="#637581", lw=0.8)
-        ax.set_xscale("log", base=2)
-        ax.set_xticks(
-            [1 / 32, 1 / 8, 0.5, 1, 2, 8, 32],
-            ["1/32", "1/8", "0.5", "1", "2", "8", "32"],
-        )
-        ax.set_xlim(0.02, 40)
-        ax.minorticks_off()
-        ax.set_yticks(range(len(order)), [f"R{r}" for r in order])
-        ax.tick_params(labelleft=True)
-        ax.set_ylim(len(order) - 0.5, -0.5)
-        ax.set_title(TITLES[condition])
-        ax.set_xlabel("Paired V3 / V1 activity (log scale)")
-        ax.grid(axis="x", color="#E0E5E8", lw=0.6)
-    fig.suptitle(
-        "Variant differences across the calibrated ensemble", fontsize=14, weight="bold"
-    )
-    fig.text(
-        0.04,
-        0.025,
-        "One dot per paired fit (n = 42); large dot = median; bar = interquartile range (not a confidence interval).\n"
-        "Activity = integrated |net rate| over 0–30 min. Colour uses the same median paired-ratio scale as the network maps.",
-        fontsize=8,
-        color="#637581",
-    )
-    save_figure(fig, OUT / "differential_activity_paired_distributions.png")
+    fig.subplots_adjust(left=0.025, right=0.995, top=0.91, bottom=0.06)
+    save_figure(fig, OUT / f"{FIGURE_NAMES[condition]}.png")
     plt.close(fig)
 
 
 def main():
+    if not {"png", "pdf", "svg"}.issubset(CONFIG["plotting"]["formats"]):
+        raise ValueError(
+            "Reaction-activity maps require plotting.formats to include png, pdf and svg"
+        )
     OUT.mkdir(parents=True, exist_ok=True)
     pairs, summary = summarize(pd.read_csv(SOURCE))
     width_max = float(summary.pooled_median_activity.max())
@@ -325,16 +255,27 @@ def main():
     summary.to_csv(OUT / "activity_contrasts.csv", index=False)
     for condition in CONDITIONS:
         draw_map(summary, condition, width_max, colour_limit)
-    draw_distributions(pairs, summary, colour_limit)
+    # Bind the validation to the completed exports so curation cannot mix
+    # stale images with newer activities after an interrupted redraw.
+    figure_sha256 = {}
+    for stem in FIGURE_NAMES.values():
+        for extension in ("png", "pdf", "svg"):
+            path = figure_path(OUT / f"{stem}.{extension}")
+            figure_sha256[path.relative_to(ANALYSIS).as_posix()] = hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
     (OUT / "validation.json").write_text(
         json.dumps(
             dict(
                 status="passed",
                 source_sha256=hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
+                n_activity_observations=2 * len(pairs),
                 n_pairs=len(pairs),
                 n_reaction_contexts=len(summary),
                 n_fits=EXPECTED_FITS,
                 reaction_ids=list(FOCUSED),
+                conditions=list(CONDITIONS),
+                variants=["V1", "V3"],
                 width_pooled_median_maximum=width_max,
                 width_formula="0.34 * sqrt(pooled_median_activity / common_maximum)",
                 width_floor=0,
@@ -344,14 +285,17 @@ def main():
                 ode_solves=0,
                 refitting=False,
                 positive_complete_pairs=True,
-                uncertainty="paired per-fit distribution and interquartile range; not confidence intervals",
+                uncertainty="paired per-fit activities and interquartile range in source tables; not confidence intervals",
+                colour_map=VARIANT_DIFFERENCE_CMAP,
+                figure_stems=FIGURE_NAMES,
+                figure_sha256=figure_sha256,
             ),
             indent=2,
         )
         + "\n"
     )
     print(
-        f"Rendered differential maps and paired distributions: {len(summary)} contrasts, {len(pairs)} pairs"
+        f"Rendered differential activity maps: {len(summary)} contrasts, {len(pairs)} pairs"
     )
 
 

@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "source_commit": "122675cd4d1233467eeffbcb9937882ede1c81e2",
+  "relative_tolerance": 1e-12,
+  "absolute_tolerance": 1e-12,
+  "n_fits": 42,
+  "n_variants": 2,
+  "n_conditions": 2,
+  "n_reactions": 24,
+  "activity_observations": 4032,
+  "paired_rows": 2016,
+  "summary_rows": 48,
+  "original_reactions_preserved": 20,
+  "tables": {
+    "paired_activities": {
+      "original_rows": 1680,
+      "revised_rows": 2016,
+      "compared_numeric_values": 5040,
+      "maximum_absolute_difference": 0.0,
+      "original_sha256": "9707a3e5fa998d177293fa8ef9a5871b20bd78a3d456f278b6d31bb2cbeed8cb",
+      "revised_sha256": "9a0030bece3bd0f3ac4e6e0cfa25aeaa8af3d0ef8851343835bc68767c7452ce"
+    },
+    "activity_contrasts": {
+      "original_rows": 40,
+      "revised_rows": 48,
+      "compared_numeric_values": 400,
+      "maximum_absolute_difference": 0.0,
+      "original_sha256": "5ce0566c99c183a788ee1cab17591e06726946b9514ddded46d8d434cf728f1c",
+      "revised_sha256": "ebbdd1e5366a837561847daccc6e235bc146b154e9a4c8d6cb6fd37837017439"
+    }
+  },
+  "original_nodes_moved": [
+    "pErbB1:pShc",
+    "pErbB2/3:pShc"
+  ],
+  "unchanged_original_nodes": 20,
+  "added_nodes": [
+    "pErbB1 + Shc",
+    "pErbB1:Shc",
+    "pErbB2/3 + Shc",
+    "pErbB2/3:Shc"
+  ],
+  "ode_solves": 0,
+  "refitting": false
+}

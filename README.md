@@ -16,7 +16,8 @@ conda activate eml4alk-paper
 
 The supplied [environment file](environment.yml) specifies Linux x86_64 packages
 and builds. On Windows, use WSL. Install Arial and make it available to Matplotlib
-before generating figures.
+before generating figures. The environment includes `pypdf` for strict PDF
+validation; update an existing environment with `conda env update -f environment.yml`.
 
 Run all commands below from the same directory with this environment active.
 
@@ -26,8 +27,8 @@ Run all commands below from the same directory with this environment active.
 python run_pipeline.py
 ```
 
-This runs the existing manuscript analyses for both models and the additional
-mechanistic analyses for the Hill model, using the accepted fits and matching
+This runs the existing manuscript analyses for both models and the reaction-activity
+analysis for the Hill model, using the accepted fits and matching
 [preprocessed experimental data](results/reference/processed_training_data.csv)
 in `results/reference/`. It recalculates simulations and sensitivity analyses
 and exports numerical tables and figures; parameter estimation is not repeated.
@@ -43,7 +44,7 @@ python run_pipeline.py --model mass_action --run-id mass_action_analysis
 
 Outputs are saved under `results/runs/<run_id>/`, with numerical CSV files in
 `<model>/analysis/tables/` and PNG, PDF and SVG figures in
-`<model>/analysis/figures/`. 
+`<model>/analysis/figures/`.
 Without `--run-id`, a new directory is named using Japan time. Reusing an explicit
 run ID can overwrite analysis outputs; choose a new name to retain earlier results.
 
@@ -116,138 +117,142 @@ have not been changed. The cause of the preprocessing difference remains unresol
 The integration check on this WSL machine on 2026-10-16 reproduced the supplied
 targets exactly when CSV values were read with round-trip precision. It did not
 reproduce the discrepancy above; this does not establish why the earlier local
-check differed. The numerical check is retained in the curated run's validation
-files, and the supplied training targets and fit acceptance remain unchanged.
+check differed. Numerical validation reports the preprocessing comparison for each checked run;
+the supplied training targets and fit acceptance remain unchanged.
 
 Default runs reuse the supplied preprocessing table and corresponding fits;
 `--estimate` repeats preprocessing from raw data. See [data/README.md](data/README.md)
 for the input format and preprocessing procedure.
 
-## Additional mechanistic analyses
+## Reaction-activity maps
 
-The additional analyses currently use the supplied **42 accepted Hill fits**.
-They do not refit parameters or assess independent biological evidence.
-Newly estimated ensembles are not yet supported by this additional workflow;
-use `--estimate --stage manuscript` for new estimation and the existing analyses.
+The added analysis uses the supplied **42 accepted Hill fits** and produces two
+maps: untreated (**Figure 3A**) and 80% virtual ALK inhibition (**Figure 3B**).
+Model equations, parameters, existing manuscript analyses and figure numbering
+are unchanged. Main Figures 4–5 still use 50% combination inhibition; 80% and 10%
+combination inhibition remain supplementary. The fixed 80% ALK background in
+Figure 3B is a separate condition.
 
 ```bash
+# Existing manuscript analyses plus reaction-activity maps (default).
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python run_pipeline.py --workers 8 --run-id full_analysis
+# Existing manuscript analyses only, for both models.
 python run_pipeline.py --stage manuscript --model all --workers 8 --run-id manuscript_only
-python run_pipeline.py --stage mechanistic --model hill --workers 8 --run-id additional_analysis
+# Only the reaction-activity calculation and its two maps.
+python run_pipeline.py --stage mechanistic --model hill --workers 8 --run-id reaction_activity
 ```
 
-Independent fits run in separate processes. Pair rankings and selection of
-leading pairs still use the complete ensemble. Every default run uses both
-models for the manuscript analyses; additional mechanistic analyses apply to Hill.
+The reaction-activity workflow has three stages: `dictionary`, `activity`, and
+`differential-activity`. Independent fits run in separate processes. It writes
+an existing-reaction catalogue, integrated net-rate activities and solver
+diagnostics, then derives the paired tables and draws the two maps. It generates
+no separate Sankey, distribution, local-control, strong-inhibition, fitted-variable
+association or mechanism-swap analysis. The shared focused-network drawing helpers
+remain in the code because the adopted maps use them.
 
-The additional stages are: model dictionary; baseline trajectories; full reaction
-activity; Sankey; reaction-level control; strong inhibition; fitted-variable
-associations; activity/control consistency; focused Sankey; differential activity maps; paired variant ratios;
-complete-factorial mechanism swaps; stricter validation; mechanism attribution.
-Numerical tables retain fit identifiers and paired variant comparisons.
+Fresh calculation evaluates the 45 existing reactions, for V1 and V3 in the two
+conditions, over 0–1800 seconds at one-second sampling with BDF and the configured
+dynamics tolerance (currently relative and absolute tolerances of 1e-6).
+The maps select 24 reactions, including the existing R6–R8 and R15–R17 ERBB–Shc
+routes. No model reactions are added. The paired table has **2016 rows**
+(42 fits × 2 conditions × 24 reactions); its summary has **48 rows**.
 
-The baseline, activity and local-control solves use the configured dynamics
-tolerance (currently relative and absolute tolerances of 1e-6). Strong inhibition
-and mechanism swaps retain relative tolerance 1e-6 and stricter absolute tolerance
-1e-8, or tighter values if configured. Independent swap validation uses 1e-8/1e-10.
-Mechanistic sampling remains 0–1800 seconds at one-second intervals. These methods
-use time-integrated absolute **net** reaction rates; this differs from the signed
-mean rates in the original ranked-pair analysis. Reaction-control coefficients
-also differ from the original constraint-preserving parameter sensitivities.
-The fitted viability calculations retain their original 1e-4 tolerance.
+Newly estimated ensembles are not supported by this reaction-activity workflow.
+Use `--estimate --stage manuscript` for new estimation. Attaching reaction-activity
+analysis to a run containing estimated archives or mismatched saved parameters
+raises an error rather than loading a different ensemble.
 
-Additional tables and figures occupy analysis-specific subdirectories of
-`results/runs/<run_id>/hill/analysis/tables/` and `figures/`. Validation records are
-in `analysis/validation/`; larger mechanism checkpoints are in `analysis/checkpoints/`.
-No reports, biological benchmarking or presentations are generated.
-
-To resume after a failed stage, retain the same run ID and settings:
+To resume calculation with unchanged inputs and settings:
 
 ```bash
-python run_pipeline.py --stage mechanistic --model hill --run-id additional_analysis --mechanistic-from control --workers 8
+python run_pipeline.py --stage mechanistic --model hill --run-id reaction_activity --mechanistic-from activity --workers 8
 ```
 
-Stage names are `dictionary`, `baseline`, `activity`, `sankey`, `control`, `strong`,
-`associations`, `consistency`, `focused-sankey`, `differential-sankey`, `variant-ratios`, `swaps`,
-`swap-validation`, and `swap-analysis`. Resume only after checking completed-stage
-inputs and settings. Swap checkpoints reject changed source or fit fingerprints.
-
-To redraw the additional figures from saved tables and checkpoints:
+### Redraw from saved activities
 
 ```bash
-python run_pipeline.py --stage mechanistic-plots --model hill --run-id additional_analysis
+python run_pipeline.py --stage mechanistic-plots --model hill --run-id reaction_activity
 ```
 
-The differential activity maps are the preferred focused network figures.
-For each reaction and condition, colour is `log2(median_i(A_V3_i/A_V1_i))`
-and the printed label is that median paired ratio. Here `A` is the 0–30 minute
-integral of absolute net reaction rate and `i` indexes the 42 accepted fits.
-Width is proportional to the square root of the median of all 84 activities
-(both variants pooled), with no minimum-width floor. Both conditions share
-the same width and colour scales. These maps show selected signalling routes,
-not conserved material flow or output control. The companion distribution
-plot shows every fit, the median and interquartile range for each reaction;
-colour does not encode statistical significance. Linear-width focused Sankeys
-remain available in working runs for absolute-activity comparisons; the curated
-collection selects the differential maps and their paired distributions.
+This requires only
+`results/runs/reaction_activity/hill/analysis/tables/reaction_flux/integrated_reaction_flux_by_fit.csv.gz`.
+It regenerates the paired tables and both maps without solving ODEs or refitting.
+The files are exported into `hill/analysis/figures/differential_activity/`:
 
-To generate only this comparison from an existing run (no ODE solves):
+- `Figure3A_reaction_activity_untreated.{png,pdf,svg}`
+- `Figure3B_reaction_activity_alk_inhibition_80.{png,pdf,svg}`
+
+To redraw from the adopted reference tables in a new working run:
 
 ```bash
-PYTHONPATH=src:. EML4ALK_ANALYSIS_DIR="$PWD/results/runs/additional_analysis/hill/analysis" python -m eml4alk.mechanistic.build_differential_activity_map
+mkdir -p results/runs/reference_redraw/hill/analysis/tables
+cp -r results/reference/hill/tables/reaction_flux results/runs/reference_redraw/hill/analysis/tables/
+python run_pipeline.py --stage mechanistic-plots --model hill --run-id reference_redraw
 ```
 
-This does not solve ODEs or refit parameters. Derived plotting tables may be
-regenerated. Both plotting workflows use `publication_style.py`, Arial, and the
-configured PNG/PDF/SVG export formats. Arial is discovered from installed fonts,
-`EML4ALK_ARIAL_DIR`, or Windows Fonts when running in WSL.
+Both workflows use Arial and the common publication exporter. Arial is discovered
+from installed fonts, `EML4ALK_ARIAL_DIR`, or Windows Fonts under WSL. Reaction-map
+colours and the drug-response variant-difference heatmaps use the same shared
+`coolwarm` definition. Combination labels use the shared pathway colours for each
+protein individually; separators and annotations retain their normal colour.
 
-The current pipeline follows the student's figure numbering: 50% pair inhibition
-is the main analysis (Figures 4–5); 80% and 10% pair inhibition are supplementary.
-This is separate from the fixed 80% ALK-inhibition background used in the
-mechanistic comparisons.
+### Figure caption and interpretation
 
-To validate a complete run and optionally compare with a previous additional-analysis directory:
+**Figure 3. Reaction activity in EML4-ALK V1 and V3.** (A) Untreated.
+(B) 80% virtual ALK inhibition. For reaction r and fit i, activity A is the
+0–30 minute integral of the absolute **net** reaction rate. Ribbon width is
+proportional to the square root of the median of the 84 activities from both
+variants, with no minimum-width floor. Colour is
+`log2(median_i(A_V3_i / A_V1_i))`; each printed reaction label gives that median
+paired V3/V1 ratio. Both conditions use the same width and colour scales.
+There is no pseudocount. The maps display selected signalling routes, including
+ERBB1 and ERBB2/3 binding and phosphorylation of Shc before the shared GS input.
+Activity is not conserved material flow, output control or statistical significance.
+The paired values and interquartile summaries are retained in the source tables.
+This activity definition differs from the signed mean rates used by the existing
+ranked-combination flux analysis.
+
+### Validation and explicit reference storage
+
+Validate a completed manuscript and/or reaction-activity run:
 
 ```bash
-PYTHONPATH=src:. python -m eml4alk.verification --run-root results/runs/full_analysis
-PYTHONPATH=src:. python -m eml4alk.verification --run-root results/runs/full_analysis --compare-to /path/to/previous/outputs
+PYTHONPATH=src:. python -m eml4alk.verification --run-root results/runs/reaction_activity
+# Optionally compare with a previous analysis/tables directory (CSV or CSV.GZ).
+PYTHONPATH=src:. python -m eml4alk.verification --run-root results/runs/reaction_activity --compare-to /path/to/previous/analysis/tables
 ```
 
-Working outputs remain ignored by Git. Selected figure source tables, final
-figures and machine-readable validation can be retained under `results/published/`.
-Runtime logs, checkpoint archives, narrative reports and presentations are excluded
-from that curated collection.
+Checks cover fit coverage, every paired ratio and summary, solver diagnostics,
+PNG decoding, SVG parsing, strict PDF parsing and embedded PDF fonts. Existing manuscript runs also
+check predictions, ranks and sensitivity coverage. Numerical comparison permits
+floating-point differences (`rtol=1e-7`, `atol=1e-10`) and compares the same reaction
+and condition definitions. Visual inspection of the exported maps remains necessary.
 
-After numerical and figure validation, prepare a new curated collection locally:
+Normal calculations and redraws write only to `results/runs/<run_id>/`; they do
+not overwrite the adopted reference figures. Save a checked selection explicitly:
 
 ```bash
-PYTHONPATH=src:. python -m eml4alk.curation --run-root results/runs/full_analysis --destination results/published/full_analysis
+PYTHONPATH=src:. python -m eml4alk.curation --run-root results/runs/reaction_activity
+# To explicitly replace an existing adopted selection:
+PYTHONPATH=src:. python -m eml4alk.curation --run-root results/runs/reaction_activity --replace
 ```
 
-The destination must be new. Its manifest records the selected files, checksums,
-lossless CSV compression and the reproduction command. This command does not
-stage, commit or push anything.
+The default destination is `results/reference/`; `--destination PATH` selects
+another root. Curation validates the current files again, then writes only:
 
-## Curated results and checks
+- `hill/figures/`: the two adopted maps, each in PNG/PDF/SVG.
+- `hill/tables/`: 4032 source activities (42 × 2 × 2 × 24), the 2016 paired
+  activities, and 48 contrast summaries, compressed losslessly as CSV.GZ.
+- `hill/validation/`: numerical and format checks, plot definitions, file hashes,
+  and available source/comparison/layout records.
 
-The [integrated_20261026 collection](results/published/integrated_20261026/manifest.json)
-contains selected figures, their numerical source tables and validation records.
-The preferred network figures are the differential activity maps in
-`hill/analysis/figures/differential_activity/`; their source tables and all paired
-fit values are in the corresponding `tables/differential_activity/` directory.
-CSV files in this collection are compressed losslessly; `pandas.read_csv` reads
-them directly. Full working outputs and the alternative linear-width maps stay
-under the ignored `results/runs/` directory.
+The existing NPZ fit archives, `manifest.csv` and preprocessed training data are
+preserved. The artifact manifest records both source and retained-file hashes.
+Only the six adopted figure exports are excepted from Git's blanket image ignore
+rules. The previous broad `results/published/integrated_20261026/` collection is
+available in PR history and is no longer part of the current file tree.
 
-The October 26 collection reuses the complete October 16 numerical analysis.
-The student's updated main/supplementary pair tables are mapped byte-for-byte
-from the previously calculated 50%, 80% and 10% inhibition results. The current
-pipeline regenerated the figures and baseline time courses. The original source
-manifest and the mapping record are preserved under `validation/`; no fitting
-or drug-pair simulations were repeated for this presentation update.
-
-Run the lightweight pipeline regression checks with:
+Run the regression checks with:
 
 ```bash
 PYTHONPATH=src:. python -m unittest discover -s tests -v

@@ -1,5 +1,6 @@
-# Keep generated figures and tables collapsed in GitHub reviews.
-results/published/** linguist-generated=true
+# Keep generated reference artifacts collapsed in GitHub reviews.
+results/reference/*/figures/** linguist-generated=true
+results/reference/*/tables/** linguist-generated=true
+results/reference/*/validation/** linguist-generated=true
 # Matplotlib SVG paths contain insignificant trailing spaces and large diffs.
-results/published/**/*.svg -diff -whitespace
-results/published/**/*.html -diff
+results/reference/*/figures/*.svg -diff -whitespace

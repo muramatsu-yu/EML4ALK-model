@@ -102,6 +102,7 @@ dependencies:
   - pip=26.2.1=pyh8b19718_0
   - pixman=0.46.4=h54a6638_3
   - pthread-stubs=0.4=h7cc23a3_1004
+  - pypdf=6.21.2
   - pyparsing=3.3.2=pyhcf101f3_0
   - pyside6=6.11.2=py312hf520645_1
   - python=3.12.14=h5f976f7_3_cpython
