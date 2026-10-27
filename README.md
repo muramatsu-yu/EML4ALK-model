@@ -80,7 +80,7 @@ To preprocess the [raw measurements](data/viability_data.csv), estimate new
 parameters and run the downstream analysis:
 
 ```bash
-python run_pipeline.py --estimate --stage manuscript --run-id new_fits
+python run_pipeline.py --estimate --run-id new_fits
 ```
 
 Add `--model hill` or `--model mass_action` to estimate one model. Estimation can
@@ -140,9 +140,11 @@ The maps are written to `hill/analysis/figures/differential_activity/`, as
 `Figure3A_reaction_activity_untreated` and
 `Figure3B_reaction_activity_alk_inhibition_80`, each in PNG/PDF/SVG.
 The paired table has 2016 rows (42 fits × 2 conditions × 24 reactions), and the
-summary has 48 rows. The supplied Hill fits are required; a run containing newly
-estimated archives or mismatching fitted parameters raises an error. Use
-`--estimate --stage manuscript` for new estimation and the original analyses.
+summary has 48 rows. The reaction-activity stages require the supplied Hill fits
+and reject runs containing newly estimated archives or mismatching fitted
+parameters.
+`--estimate` runs the original estimation and manuscript analyses without
+appending the reaction-activity maps.
 
 **Figure 3 caption.** Activity is the 0–30 minute integral of the absolute net
 reaction rate, sampled every second with the configured BDF dynamics tolerance.
@@ -159,21 +161,13 @@ The rank-difference heatmap retains its existing colour direction: a lower
 numerical rank for V3 is blue. Combination labels use the shared pathway colour
 for each protein; separators and annotations retain their normal colour.
 
-## Save and redraw reference figures
+## Reference figures and redraw
 
-Regular calculations and redraws write to `results/runs/<run_id>/`. Save the
-complete figures and required source tables explicitly after checking the run:
+The saved reference set contains 32 Hill figures and 30 mass-action figures,
+each in PNG/PDF/SVG (186 exports in total), with the source tables needed for
+redraw. These results use the supplied fits and matching preprocessed data.
+Regular calculations and redraws write to `results/runs/<run_id>/`.
 
-```bash
-PYTHONPATH=src:. python -m eml4alk.curation --run-root results/runs/complete_figures
-# Explicitly update previously saved figures and tables.
-PYTHONPATH=src:. python -m eml4alk.curation --run-root results/runs/complete_figures --replace
-```
-
-This requires both models' manuscript outputs and Hill's reaction-activity maps.
-Use `--model hill` or `--model mass_action` to save only one complete model set.
-`--destination PATH` changes the reference root. The selection contains 32 Hill
-figures and 30 mass-action figures, each in PNG/PDF/SVG (186 exports in total).
 The current pipeline does not generate Figure 1.
 
 - `results/reference/<model>/figures/`: all generated manuscript figures.

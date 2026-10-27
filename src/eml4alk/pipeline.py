@@ -301,11 +301,13 @@ def run_pipeline(
         raise PipelineError("--stage plots requires --run-id and cannot be combined with --estimate.")
     config = load_config(config_path)
     models = _selected_models(config, model_selection)
-    reaction_activity = stage in {"mechanistic", "mechanistic-plots"} or (stage == "all" and "hill" in models)
+    reaction_activity = stage in {"mechanistic", "mechanistic-plots"} or (
+        stage == "all" and "hill" in models and not estimate
+    )
     if estimate and reaction_activity:
         raise PipelineError(
             "Reaction-activity analyses currently use the supplied 42 Hill fits. "
-            "For new Hill estimation use --estimate --stage manuscript."
+            "Use --estimate without a reaction-activity stage for new estimation."
         )
     data_path = resolve_project_path(config, config["project"]["data_file"])
     results_root = resolve_project_path(config, config["project"]["results_directory"])
@@ -313,7 +315,7 @@ def run_pipeline(
     run_root = results_root / "runs" / chosen_run_id
     if run_id is None and (run_root.exists() or run_root.is_symlink()):
         raise PipelineError(f"A run already exists for this timestamp: {run_root}. Retry or supply --run-id.")
-    if stage == "all" and "hill" in models:
+    if stage == "all" and reaction_activity:
         from .mechanistic.workflow import validate_reference_run
         validate_reference_run(run_root, config_path)
     if stage == "plots":
@@ -399,7 +401,7 @@ def run_pipeline(
                 figures_dir=figures_dir,
                 config=config,
             )
-    if stage == "all" and "hill" in models:
+    if stage == "all" and reaction_activity:
         from .mechanistic.workflow import run_mechanistic
         run_mechanistic(run_root, config_path)
     print(f"Pipeline output: {run_root}")

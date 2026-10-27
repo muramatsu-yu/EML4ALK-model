@@ -90,38 +90,118 @@ class PipelineEntryPoints(unittest.TestCase):
                 )
             self.assertFalse((root / "results/runs/absent").exists())
 
-    def test_mass_action_estimation_keeps_original_all_stage(self):
-        """The Hill activity restriction must not block mass-action estimation."""
+    def test_estimation_keeps_original_all_stage_for_every_model_selection(self):
+        """New fits feed the original analyses without loading reference fits."""
+        for selection, models in (
+            ("all", ("hill", "mass_action")),
+            ("hill", ("hill",)),
+            ("mass_action", ("mass_action",)),
+        ):
+            with self.subTest(selection=selection), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                config = json.loads((REPOSITORY / "config.yaml").read_text())
+                config["project"]["results_directory"] = str(root / "results")
+                config_path = root / "config.json"
+                config_path.write_text(json.dumps(config))
+                run = root / "results/runs/new_fits"
+                training = pd.DataFrame({"x": [1]})
+                fits = {model: [object()] for model in models}
+                time_courses = object()
+                prediction_tables = {"new_estimates": object()}
+                sensitivity_tables = {"new_estimates": object()}
+                with (
+                    patch.object(pipeline, "load_training_data", return_value=training) as preprocess,
+                    patch.object(
+                        pipeline, "run_estimation",
+                        side_effect=lambda **kwargs: fits[kwargs["model_name"]],
+                    ) as estimate,
+                    patch.object(pipeline.ModelAdapter, "load"),
+                    patch.object(pipeline.SimulationEngine, "from_config"),
+                    patch.object(
+                        pipeline, "_write_prediction_outputs",
+                        return_value=(prediction_tables, time_courses),
+                    ) as prediction,
+                    patch.object(
+                        pipeline, "_write_sensitivity_outputs", return_value=sensitivity_tables,
+                    ) as sensitivity,
+                    patch.object(pipeline, "_generate_plots") as plots,
+                    patch.object(
+                        pipeline, "load_accepted_fits",
+                        side_effect=AssertionError("Estimation must not load reference fits"),
+                    ),
+                    patch(
+                        "eml4alk.mechanistic.workflow.validate_reference_run",
+                        side_effect=AssertionError("Estimation must not validate against reference fits"),
+                    ),
+                    patch("eml4alk.mechanistic.workflow.run_mechanistic") as activity,
+                ):
+                    result = pipeline.run_pipeline(
+                        config_path=config_path, estimate=True, model_selection=selection,
+                        stage="all", run_id="new_fits",
+                    )
+                self.assertEqual(result, run)
+                preprocess.assert_called_once()
+                self.assertEqual(estimate.call_count, len(models))
+                self.assertEqual(prediction.call_count, len(models))
+                self.assertEqual(sensitivity.call_count, len(models))
+                self.assertEqual(plots.call_count, len(models))
+                for index, model in enumerate(models):
+                    estimation = estimate.call_args_list[index].kwargs
+                    self.assertEqual(estimation["model_name"], model)
+                    self.assertEqual(estimation["output_directory"], run / model)
+                    self.assertIs(estimation["training_data"], training)
+                    self.assertIs(prediction.call_args_list[index].kwargs["fits"], fits[model])
+                    self.assertIs(sensitivity.call_args_list[index].kwargs["fits"], fits[model])
+                    drawing = plots.call_args_list[index].kwargs
+                    self.assertIs(drawing["processed"], training)
+                    self.assertIs(drawing["time_courses"], time_courses)
+                    self.assertIs(drawing["prediction_tables"], prediction_tables)
+                    self.assertIs(drawing["sensitivity_tables"], sensitivity_tables)
+                activity.assert_not_called()
+
+    def test_reference_all_stage_still_runs_reaction_activity(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             config = json.loads((REPOSITORY / "config.yaml").read_text())
             config["project"]["results_directory"] = str(root / "results")
             config_path = root / "config.json"
             config_path.write_text(json.dumps(config))
+            run = root / "results/runs/reference_analysis"
             with (
-                patch.object(pipeline, "load_training_data", return_value=pd.DataFrame({"x": [1]})),
-                patch.object(pipeline, "run_estimation", return_value=[]) as estimate,
+                patch.object(pipeline.pd, "read_csv", return_value=pd.DataFrame({"x": [1]})),
+                patch.object(pipeline, "load_accepted_fits", return_value=[]) as fits,
+                patch.object(
+                    pipeline, "run_estimation",
+                    side_effect=AssertionError("Reference analysis must not estimate fits"),
+                ),
                 patch.object(pipeline.ModelAdapter, "load"),
                 patch.object(pipeline.SimulationEngine, "from_config"),
                 patch.object(pipeline, "_write_prediction_outputs", return_value=({}, object())),
                 patch.object(pipeline, "_write_sensitivity_outputs", return_value={}),
-                patch.object(pipeline, "_generate_plots"),
+                patch.object(pipeline, "_generate_plots") as plots,
+                patch("eml4alk.mechanistic.workflow.validate_reference_run") as validate,
                 patch("eml4alk.mechanistic.workflow.run_mechanistic") as activity,
             ):
-                pipeline.run_pipeline(config_path=config_path, estimate=True,
-                                      model_selection="mass_action", stage="all", run_id="new_fits")
-            self.assertEqual(estimate.call_args.kwargs["model_name"], "mass_action")
-            activity.assert_not_called()
+                pipeline.run_pipeline(
+                    config_path=config_path, estimate=False, model_selection="all",
+                    stage="all", run_id="reference_analysis",
+                )
+            self.assertEqual(fits.call_count, 2)
+            self.assertEqual(plots.call_count, 2)
+            validate.assert_called_once_with(run, config_path)
+            activity.assert_called_once_with(run, config_path)
 
-    def test_new_estimation_cannot_silently_use_reference_mechanistic_fits(self):
-        with self.assertRaisesRegex(pipeline.PipelineError, "supplied 42 Hill fits"):
-            pipeline.run_pipeline(
-                config_path=REPOSITORY / "config.yaml",
-                estimate=True,
-                model_selection="hill",
-                stage="all",
-                run_id="new_fits",
-            )
+    def test_explicit_reaction_activity_cannot_use_new_estimation(self):
+        for stage in ("mechanistic", "mechanistic-plots"):
+            with self.subTest(stage=stage):
+                with self.assertRaisesRegex(pipeline.PipelineError, "supplied 42 Hill fits"):
+                    pipeline.run_pipeline(
+                        config_path=REPOSITORY / "config.yaml",
+                        estimate=True,
+                        model_selection="hill",
+                        stage=stage,
+                        run_id="new_fits",
+                    )
 
 
 if __name__ == "__main__":
