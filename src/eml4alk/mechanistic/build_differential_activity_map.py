@@ -1,7 +1,7 @@
 """Compare variants on the focused network using saved, paired fit activities.
 
-Width encodes the square root of the pooled median activity (84 observations).
-Colour and labels encode the median of 42 within-fit V3/V1 ratios. These are
+Width encodes the square root of activity pooled across both variants.
+Colour and labels encode the median of the within-fit V3/V1 ratios. These are
 distinct summaries; neither represents a conserved flow or an output control.
 """
 
@@ -23,7 +23,7 @@ from .build_focused_sankey_publication import (
 from ..publication_style import VARIANT_DIFFERENCE_CMAP
 from .figures import save_figure
 from .model_access import EXPECTED_FITS, FIT_IDS
-from .paths import CONFIG, OUTPUTS
+from .paths import CONFIG, MODEL_NAME, OUTPUTS
 
 SOURCE = OUTPUTS / "reaction_flux/integrated_reaction_flux_by_fit.csv.gz"
 OUT = OUTPUTS / "differential_activity"
@@ -59,7 +59,7 @@ def summarize(source):
     records = []
     fit_ids = set(pairs.fit_id)
     if fit_ids != set(FIT_IDS):
-        raise ValueError("Reaction activities do not match the supplied Hill fit IDs")
+        raise ValueError(f"Reaction activities do not match the supplied {MODEL_NAME} fit IDs")
     for (condition, reaction), p in pairs.groupby(
         ["condition", "reaction_id"], sort=True
     ):

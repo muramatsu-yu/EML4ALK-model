@@ -18,7 +18,7 @@ from scipy.integrate import solve_ivp
 
 from ..results import FitResult
 from .model_access import REACTION_IDS, reference_fits
-from .paths import DYNAMICS_TOLERANCE, REACTION_FLUX_OUTPUT
+from .paths import DYNAMICS_TOLERANCE, MODEL_NAME, REACTION_FLUX_OUTPUT
 from .run_baseline_ensemble import (
     CONDITIONS, NEGATIVE_STATE_TOLERANCE, TIME_SECONDS, VARIANTS,
     apply_context, load_model_equation,
@@ -160,7 +160,7 @@ def main() -> int:
     REACTION_FLUX_OUTPUT.mkdir(parents=True, exist_ok=True)
     equation_class, C, V = load_model_equation()
     fits = reference_fits()
-    print(f"Reaction activity: {len(fits)} fits × {len(VARIANTS)} variants × "
+    print(f"Reaction activity [{MODEL_NAME}]: {len(fits)} fits × {len(VARIANTS)} variants × "
           f"{len(CONDITIONS)} conditions × {len(REACTION_IDS)} reactions.", flush=True)
     integrated, diagnostics = simulate_flux_ensemble(fits, equation_class, C, V, REACTION_IDS)
     integrated.to_csv(REACTION_FLUX_OUTPUT / "integrated_reaction_flux_by_fit.csv.gz",

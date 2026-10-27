@@ -34,7 +34,7 @@ CONDITIONS = (
 
 
 def load_model_equation() -> tuple[Any, Any, Any]:
-    """Load the shared Hill equation and named species/parameter catalogues."""
+    """Load the selected model equation and named species/parameter catalogues."""
 
     adapter = model()
     return adapter.module.DifferentialEquation, adapter.module.C, adapter.module.V

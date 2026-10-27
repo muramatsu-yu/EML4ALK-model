@@ -1,4 +1,4 @@
-"""Run-scoped paths and shared numerical settings for Hill analyses."""
+"""Run-scoped paths and shared numerical settings for reaction activities."""
 
 import os
 from pathlib import Path
@@ -9,16 +9,19 @@ CONFIG_PATH = Path(
     os.environ.get("EML4ALK_CONFIG", REPOSITORY / "config.yaml")
 ).resolve()
 CONFIG = load_config(CONFIG_PATH)
+MODEL_NAME = os.environ.get("EML4ALK_MODEL", "hill")
+if MODEL_NAME not in {"hill", "mass_action"}:
+    raise ValueError(f"Unsupported reaction-activity model: {MODEL_NAME!r}")
 if "EML4ALK_ANALYSIS_DIR" not in os.environ:
     raise RuntimeError(
-        "Use run_pipeline.py --stage mechanistic --model hill --run-id NAME."
+        "Use run_pipeline.py --stage mechanistic --run-id NAME."
     )
 ANALYSIS = Path(os.environ["EML4ALK_ANALYSIS_DIR"]).resolve()
 OUTPUTS = ANALYSIS / "tables"
 FIGURES = ANALYSIS / "figures"
 REFERENCE_FITS = (
     resolve_project_path(CONFIG, CONFIG["project"]["results_directory"])
-    / "reference/hill"
+    / "reference" / MODEL_NAME
 )
 DYNAMICS_TOLERANCE = float(CONFIG["simulation"]["solver"]["dynamics_tolerance"])
 if CONFIG["simulation"]["solver"]["method"] != "BDF":

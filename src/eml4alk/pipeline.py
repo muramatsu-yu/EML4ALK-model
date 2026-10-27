@@ -302,11 +302,11 @@ def run_pipeline(
     config = load_config(config_path)
     models = _selected_models(config, model_selection)
     reaction_activity = stage in {"mechanistic", "mechanistic-plots"} or (
-        stage == "all" and "hill" in models and not estimate
+        stage == "all" and not estimate
     )
     if estimate and reaction_activity:
         raise PipelineError(
-            "Reaction-activity analyses currently use the supplied 42 Hill fits. "
+            "Reaction-activity analyses currently use the supplied reference fits. "
             "Use --estimate without a reaction-activity stage for new estimation."
         )
     data_path = resolve_project_path(config, config["project"]["data_file"])
@@ -315,18 +315,23 @@ def run_pipeline(
     run_root = results_root / "runs" / chosen_run_id
     if run_id is None and (run_root.exists() or run_root.is_symlink()):
         raise PipelineError(f"A run already exists for this timestamp: {run_root}. Retry or supply --run-id.")
-    if stage == "all" and reaction_activity:
+    if reaction_activity:
         from .mechanistic.workflow import validate_reference_run
-        validate_reference_run(run_root, config_path)
+        for model_name in models:
+            validate_reference_run(run_root, config_path, model_name=model_name)
     if stage == "plots":
         return _replot_saved_run(run_root, models, config)
     if stage in {"mechanistic", "mechanistic-plots"}:
-        if "hill" not in models:
-            raise PipelineError("Reaction-activity maps require the Hill model.")
-        if stage == "mechanistic-plots" and not (run_root / "hill/analysis/tables").is_dir():
-            raise PipelineError(f"Missing saved Hill analysis: {run_root}. Run the analysis first.")
+        if stage == "mechanistic-plots":
+            for model_name in models:
+                if not (run_root / model_name / "analysis/tables").is_dir():
+                    raise PipelineError(
+                        f"Missing saved {model_name} analysis: {run_root}. Run the analysis first."
+                    )
         from .mechanistic.workflow import run_mechanistic
-        run_mechanistic(run_root, config_path, plots_only=stage == "mechanistic-plots")
+        for model_name in models:
+            run_mechanistic(run_root, config_path, model_name=model_name,
+                            plots_only=stage == "mechanistic-plots")
         print(f"Pipeline output: {run_root}")
         return run_root
     if estimate:
@@ -403,6 +408,7 @@ def run_pipeline(
             )
     if stage == "all" and reaction_activity:
         from .mechanistic.workflow import run_mechanistic
-        run_mechanistic(run_root, config_path)
+        for model_name in models:
+            run_mechanistic(run_root, config_path, model_name=model_name)
     print(f"Pipeline output: {run_root}")
     return run_root

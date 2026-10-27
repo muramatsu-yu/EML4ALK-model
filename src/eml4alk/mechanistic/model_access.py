@@ -4,14 +4,14 @@ from functools import lru_cache
 import numpy as np
 from ..simulation import ModelAdapter
 from ..results import load_accepted_fits
-from .paths import REFERENCE_FITS, CONFIG
+from .paths import REFERENCE_FITS, CONFIG, MODEL_NAME
 
-EXPECTED_FITS = 42
+EXPECTED_FITS = {"hill": 42, "mass_action": 43}[MODEL_NAME]
 
 
 @lru_cache(maxsize=1)
 def model():
-    return ModelAdapter.load("hill")
+    return ModelAdapter.load(MODEL_NAME)
 
 
 @lru_cache(maxsize=1)
@@ -19,11 +19,13 @@ def reference_fits():
     adapter = model()
     fits = load_accepted_fits(
         REFERENCE_FITS,
-        expected_model="hill",
+        expected_model=MODEL_NAME,
         expected_threshold=CONFIG["estimation"]["rmse_threshold"],
     )
     if len(fits) != EXPECTED_FITS:
-        raise ValueError("Reaction activities require the supplied 42 Hill fits.")
+        raise ValueError(
+            f"Reaction activities require the supplied {EXPECTED_FITS} {MODEL_NAME} fits."
+        )
     for fit in fits:
         if (
             fit.parameter_names != adapter.parameter_names

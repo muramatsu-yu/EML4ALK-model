@@ -1,1 +1,1 @@
-"""Hill-model reaction activities and paired variant comparison maps."""
+"""Reaction activities for both models and paired variant comparison maps."""

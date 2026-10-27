@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from contextlib import ExitStack
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import pandas as pd
 
@@ -66,7 +66,7 @@ class PipelineEntryPoints(unittest.TestCase):
                     run_id="saved",
                 )
             self.assertEqual(result, run)
-            dispatch.assert_called_once_with(run, config_path, plots_only=True)
+            dispatch.assert_called_once_with(run, config_path, model_name="hill", plots_only=True)
             self.assertEqual(
                 training.read_bytes(), b"preserve this existing training table\n"
             )
@@ -79,7 +79,7 @@ class PipelineEntryPoints(unittest.TestCase):
             config_path = root / "config.json"
             config_path.write_text(json.dumps(config))
             with self.assertRaisesRegex(
-                pipeline.PipelineError, "Missing saved Hill analysis"
+                pipeline.PipelineError, "Missing saved hill analysis"
             ):
                 pipeline.run_pipeline(
                     config_path=config_path,
@@ -188,13 +188,73 @@ class PipelineEntryPoints(unittest.TestCase):
                 )
             self.assertEqual(fits.call_count, 2)
             self.assertEqual(plots.call_count, 2)
-            validate.assert_called_once_with(run, config_path)
-            activity.assert_called_once_with(run, config_path)
+            self.assertEqual(validate.call_args_list, [
+                call(run, config_path, model_name=model) for model in ("hill", "mass_action")
+            ])
+            self.assertEqual(activity.call_args_list, [
+                call(run, config_path, model_name=model) for model in ("hill", "mass_action")
+            ])
+
+    def test_activity_stages_dispatch_selected_models_after_all_validations(self):
+        for stage in ("mechanistic", "mechanistic-plots"):
+            for selection, models in (("all", ("hill", "mass_action")),
+                                      ("hill", ("hill",)), ("mass_action", ("mass_action",))):
+                with self.subTest(stage=stage, selection=selection), tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    config = json.loads((REPOSITORY / "config.yaml").read_text())
+                    config["project"]["results_directory"] = str(root / "results")
+                    config_path = root / "config.json"
+                    config_path.write_text(json.dumps(config))
+                    run = root / "results/runs/activity"
+                    for model in models:
+                        (run / model / "analysis/tables").mkdir(parents=True)
+                    events = []
+                    with (
+                        patch("eml4alk.mechanistic.workflow.validate_reference_run",
+                              side_effect=lambda *args, **kwargs: events.append(("validate", kwargs["model_name"]))),
+                        patch("eml4alk.mechanistic.workflow.run_mechanistic",
+                              side_effect=lambda *args, **kwargs: events.append(("run", kwargs["model_name"]))) as activity,
+                    ):
+                        pipeline.run_pipeline(
+                            config_path=config_path, estimate=False, model_selection=selection,
+                            stage=stage, run_id="activity",
+                        )
+                    self.assertEqual(events, [("validate", model) for model in models]
+                                     + [("run", model) for model in models])
+                    self.assertEqual(activity.call_args_list, [
+                        call(run, config_path, model_name=model, plots_only=stage == "mechanistic-plots")
+                        for model in models
+                    ])
+
+    def test_second_model_estimated_archives_prevent_all_activity_work(self):
+        for stage in ("all", "mechanistic", "mechanistic-plots"):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                config = json.loads((REPOSITORY / "config.yaml").read_text())
+                config["project"]["results_directory"] = str(root / "results")
+                config_path = root / "config.json"
+                config_path.write_text(json.dumps(config))
+                run = root / "results/runs/mixed"
+                (run / "hill/analysis/tables").mkdir(parents=True)
+                (run / "mass_action").mkdir()
+                (run / "mass_action/manifest.csv").write_text("estimated archives")
+                with (
+                    patch("eml4alk.mechanistic.workflow.run_mechanistic") as activity,
+                    patch.object(pipeline, "_write_prediction_outputs") as prediction,
+                ):
+                    with self.assertRaisesRegex(ValueError, "estimated fit archives"):
+                        pipeline.run_pipeline(
+                            config_path=config_path, estimate=False, model_selection="all",
+                            stage=stage, run_id="mixed",
+                        )
+                activity.assert_not_called()
+                prediction.assert_not_called()
+                self.assertFalse((run / "processed_training_data.csv").exists())
 
     def test_explicit_reaction_activity_cannot_use_new_estimation(self):
         for stage in ("mechanistic", "mechanistic-plots"):
             with self.subTest(stage=stage):
-                with self.assertRaisesRegex(pipeline.PipelineError, "supplied 42 Hill fits"):
+                with self.assertRaisesRegex(pipeline.PipelineError, "supplied reference fits"):
                     pipeline.run_pipeline(
                         config_path=REPOSITORY / "config.yaml",
                         estimate=True,
