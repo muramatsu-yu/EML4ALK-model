@@ -43,9 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stage",
-        choices=("all", "manuscript", "prediction", "sensitivity", "plots", "mechanistic", "mechanistic-plots"),
+        choices=("all", "prediction", "sensitivity", "plots"),
         default="all",
-        help="limit downstream work; mechanistic runs reaction activity; plots stages require an existing --run-id",
+        help="limit downstream work; plots redraws saved tables and requires --run-id",
     )
     parser.add_argument(
         "--config",

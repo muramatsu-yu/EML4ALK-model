@@ -26,8 +26,7 @@ Run all commands below from the same directory with this environment active.
 python run_pipeline.py
 ```
 
-This runs the manuscript analyses for both models and the reaction-activity maps
-for each model, using the accepted fits and matching
+This runs both models using the accepted fits and matching
 [preprocessed experimental data](results/reference/processed_training_data.csv)
 in `results/reference/`. It recalculates simulations and sensitivity analyses
 and exports numerical tables and figures; parameter estimation is not repeated.
@@ -116,93 +115,3 @@ have not been changed. The cause of the preprocessing difference remains unresol
 Default runs reuse the supplied preprocessing table and corresponding fits;
 `--estimate` repeats preprocessing from raw data. See [data/README.md](data/README.md)
 for the input format and preprocessing procedure.
-
-## Reaction-activity maps
-
-The added reaction-activity analysis uses each model's supplied accepted fits
-(42 Hill and 43 mass-action) and its existing reaction equations. For each model
-it produces Figure 3A (untreated) and Figure 3B (80% virtual ALK inhibition),
-including the ERBB1 and ERBB2/3 binding/phosphorylation of Shc before the shared
-GS input. The existing 50% combination-inhibition Figures 4–5 and the
-80%/10% supplementary analyses retain their original numbering.
-
-```bash
-# Recalculate reaction activity and draw both network maps for both models.
-python run_pipeline.py --stage mechanistic --model all --run-id complete_figures
-# Redraw the network maps from that run's saved activities, without ODE solves.
-python run_pipeline.py --stage mechanistic-plots --model all --run-id complete_figures
-# Run only the existing manuscript analyses for both models.
-python run_pipeline.py --stage manuscript --run-id manuscript_analysis
-```
-
-Use `--model hill` or `--model mass_action` to select one model.
-Reaction activities and paired comparisons are written under the run directory
-to `<model>/analysis/tables/reaction_flux/` and `tables/differential_activity/`.
-The maps are written to `<model>/analysis/figures/differential_activity/`, as
-`Figure3A_reaction_activity_untreated` and
-`Figure3B_reaction_activity_alk_inhibition_80`, each in PNG/PDF/SVG.
-The paired tables contain 2016 Hill rows and 2064 mass-action rows
-(fits × 2 conditions × 24 reactions); each model has 48 summary rows.
-The reaction-activity stages require the supplied fits for the selected model
-and reject runs containing newly estimated archives or mismatching fitted
-parameters.
-`--estimate` runs the original estimation and manuscript analyses without
-appending the reaction-activity maps.
-
-**Figure 3 caption.** Activity is the 0–30 minute integral of the absolute net
-reaction rate, sampled every second with the configured BDF dynamics tolerance.
-Ribbon width is proportional to the square root of the median activity pooled
-across V1 and V3 within each model (84 Hill or 86 mass-action observations),
-with no minimum-width floor. Labels show the median of the 42 or 43 within-fit
-V3/V1 ratios; colour encodes its log2 value using the
-shared `coolwarm` scale in reverse: **higher V3 activity is blue, lower is red**.
-The two conditions share width and colour scales within each model; scales are
-determined separately for Hill and mass-action. Activity is not conserved
-material flow, output control or statistical significance. The source tables retain the
-paired values and interquartile summaries. This differs from the signed mean
-flux used in the existing combination-inhibition analysis.
-
-The rank-difference heatmap retains its existing colour direction: a lower
-numerical rank for V3 is blue. Combination labels use the shared pathway colour
-for each protein; separators and annotations retain their normal colour.
-
-## Reference figures and redraw
-
-The saved reference set contains 32 Hill figures and 32 mass-action figures,
-each in PNG/PDF/SVG (192 exports in total), with the source tables needed for
-redraw. These results use the supplied fits and matching preprocessed data.
-Regular calculations and redraws write to `results/runs/<run_id>/`.
-
-The current pipeline does not generate Figure 1.
-
-- `results/reference/<model>/figures/`: all generated manuscript figures.
-- `results/reference/<model>/tables/`: the CSV.GZ source tables required for redraw.
-
-Existing NPZ archives, `manifest.csv` and preprocessed training data are retained.
-Validation logs, source-hash inventories and comparison records are not stored
-in reference or tracked by Git. Tests remain in the repository; local checks and
-reports can be kept under the ignored `results/runs/` directory.
-
-To redraw the full saved reference set in a new working run:
-
-```bash
-mkdir -p results/runs/reference_redraw
-cp results/reference/processed_training_data.csv results/runs/reference_redraw/
-for model in hill mass_action; do
-  mkdir -p results/runs/reference_redraw/$model/analysis
-  cp -r results/reference/$model/tables results/runs/reference_redraw/$model/analysis/
-  find results/runs/reference_redraw/$model/analysis/tables -maxdepth 1 -name '*.csv.gz' -exec gunzip {} +
-done
-python run_pipeline.py --stage plots --run-id reference_redraw
-python run_pipeline.py --stage mechanistic-plots --model all --run-id reference_redraw
-```
-
-The manuscript redraw recalculates baseline time courses from the saved fits;
-other figures use the saved tables. The reaction-map redraw requires only the
-integrated activity table. Neither command writes back to reference.
-
-Run the regression checks with:
-
-```bash
-PYTHONPATH=src:. python -m unittest discover -s tests -v
-```

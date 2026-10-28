@@ -15,10 +15,3 @@ results/runs/*
 *.png
 *.pdf
 *.svg
-
-# Complete, explicitly saved manuscript figure sets.
-!results/reference/*/figures/*.png
-!results/reference/*/figures/*.pdf
-!results/reference/*/figures/*.svg
-# Validation records belong to local runs.
-results/reference/*/validation/
