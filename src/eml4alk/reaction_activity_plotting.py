@@ -252,6 +252,7 @@ def draw_map(summary, condition, width_max, colour_limit):
     ax.set(xlim=(-0.2, 11), ylim=(-2.23, 5.95))
     ax.axis("off")
     fig.suptitle(
+        f"{FIGURE_NAMES[condition].split('_')[0].replace('Figure', 'Figure ')}: "
         f"Variant differences along signalling routes  |  {TITLES[condition]}",
         x=0.04,
         ha="left",
