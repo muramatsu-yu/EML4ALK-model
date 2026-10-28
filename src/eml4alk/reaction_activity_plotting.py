@@ -41,20 +41,20 @@ NODES = {
     "aPI3K": (4.79, 3.35),
     "PIP3": (6.17, 3.35),
     "pAKT": (7.55, 3.35),
-    "pALK + Shc": (0.65, 0.85),
-    "pALK:Shc": (2.03, 0.85),
-    "pALK:pShc": (3.41, 0.85),
-    "pShc:GS": (4.79, 0.85),
-    "Ras-GTP": (6.17, 0.85),
-    "aRaf": (7.55, 0.85),
-    "pMEK": (8.93, 0.85),
-    "pERK": (10.31, 0.85),
-    "pErbB1 + Shc": (0.65, -0.40),
-    "pErbB1:Shc": (2.03, -0.40),
-    "pErbB1:pShc": (3.41, -0.40),
-    "pErbB2/3 + Shc": (0.65, -1.45),
-    "pErbB2/3:Shc": (2.03, -1.45),
-    "pErbB2/3:pShc": (3.41, -1.45),
+    "pALK + Shc": (0.65, 0.45),
+    "pALK:Shc": (2.03, 0.45),
+    "pALK:pShc": (3.41, 0.45),
+    "pShc:GS": (4.79, 0.45),
+    "Ras-GTP": (6.17, 0.45),
+    "aRaf": (7.55, 0.45),
+    "pMEK": (8.93, 0.45),
+    "pERK": (10.31, 0.45),
+    "pErbB1 + Shc": (0.65, -0.80),
+    "pErbB1:Shc": (2.03, -0.80),
+    "pErbB1:pShc": (3.41, -0.80),
+    "pErbB2/3 + Shc": (0.65, -1.85),
+    "pErbB2/3:Shc": (2.03, -1.85),
+    "pErbB2/3:pShc": (3.41, -1.85),
 }
 EDGES = {
     3: ("pErbB1 + PI3K", "pErbB1:PI3K"),
@@ -131,7 +131,7 @@ def ribbon(ax, x0, y0, x1, y1, h, color):
 def draw_map(summary, condition, width_max, colour_limit):
     d = summary[summary.condition.eq(condition)].set_index("reaction_id")
     norm = Normalize(-colour_limit, colour_limit)
-    fig, ax = plt.subplots(figsize=figure_size(FULL_WIDTH, FULL_WIDTH * 7.65 / 13.3))
+    fig, ax = plt.subplots(figsize=figure_size(FULL_WIDTH, FULL_WIDTH * 8.05 / 13.3))
     ax.text(
         0.23,
         5.55,
@@ -142,7 +142,7 @@ def draw_map(summary, condition, width_max, colour_limit):
     )
     ax.text(
         0.23,
-        1.72,
+        1.32,
         "ALK / ErbB → GS → ERK",
         fontsize=FONT["tick"],
         weight="bold",
@@ -249,7 +249,7 @@ def draw_map(summary, condition, width_max, colour_limit):
             "#637581",
         )
         ax.text(x + 0.3, -0.85, f"{value:g}", ha="center", fontsize=FONT["tick"], color="#637581")
-    ax.set(xlim=(-0.2, 11), ylim=(-1.83, 5.95))
+    ax.set(xlim=(-0.2, 11), ylim=(-2.23, 5.95))
     ax.axis("off")
     fig.suptitle(
         f"Variant differences along signalling routes  |  {TITLES[condition]}",
