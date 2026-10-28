@@ -135,7 +135,7 @@ def draw_map(summary, condition, width_max, colour_limit):
     ax.text(
         0.23,
         5.55,
-        "ALK / ERBB → PI3K → AKT",
+        "ALK / ErbB → PI3K → AKT",
         fontsize=FONT["tick"],
         weight="bold",
         color="#263B49",
@@ -143,7 +143,7 @@ def draw_map(summary, condition, width_max, colour_limit):
     ax.text(
         0.23,
         1.72,
-        "ALK / ERBB → shared GS → ERK",
+        "ALK / ErbB → GS → ERK",
         fontsize=FONT["tick"],
         weight="bold",
         color="#263B49",
@@ -170,7 +170,7 @@ def draw_map(summary, condition, width_max, colour_limit):
         )
         tx, ty = (x0 + x1) / 2, (y0 + y1) / 2 + 0.46
         if rid in (8, 17):
-            # Keep both converging ERBB links visible behind their labels.
+            # Keep both converging ErbB links visible behind their labels.
             tx, ty = 4.60, y0 + 0.23
         if rid in (5, 14, 22):
             tx, ty = 4.12, {5: 4.40, 14: 3.73, 22: 2.36}[rid]
@@ -229,14 +229,6 @@ def draw_map(summary, condition, width_max, colour_limit):
     ax.text(left, 4.10, "Lower in V3", ha="left", fontsize=FONT["tick"], color=CMAP(0.0))
     ax.text(right, 4.10, "Higher in V3", ha="right", fontsize=FONT["tick"], color=CMAP(1.0))
     ax.text(
-        8.3,
-        5.18,
-        "Neutral = equal activity; not a significance test",
-        ha="center",
-        fontsize=FONT["tick"],
-        color="#637581",
-    )
-    ax.text(
         8.2,
         -0.05,
         "Width: square root of pooled median activity",
@@ -244,8 +236,9 @@ def draw_map(summary, condition, width_max, colour_limit):
         fontsize=FONT["tick"],
         color="#637581",
     )
-    for fraction, x in [(1 / 30, 6.5), (1 / 3, 8), (1, 9.5)]:
-        value = width_max * fraction
+    # Use round examples that fit within the map's width scale.
+    legend_scale = 10 ** np.floor(np.log10(width_max / 30))
+    for value, x in zip(np.array([1, 10, 30]) * legend_scale, [6.5, 8, 9.5]):
         ribbon(
             ax,
             x,
@@ -255,7 +248,7 @@ def draw_map(summary, condition, width_max, colour_limit):
             MAX_WIDTH * np.sqrt(value / width_max),
             "#637581",
         )
-        ax.text(x + 0.3, -0.85, f"{value:.2g}", ha="center", fontsize=FONT["tick"], color="#637581")
+        ax.text(x + 0.3, -0.85, f"{value:g}", ha="center", fontsize=FONT["tick"], color="#637581")
     ax.set(xlim=(-0.2, 11), ylim=(-1.83, 5.95))
     ax.axis("off")
     fig.suptitle(
