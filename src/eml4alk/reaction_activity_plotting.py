@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Sequence
 
 from .plotting import _save
-from .publication_style import FONT, FULL_WIDTH, VARIANT_DIFFERENCE_CMAP, figure_size
+from .publication_style import FONT, FULL_WIDTH, VARIANT_DIFFERENCE_CMAP, add_panel_label, figure_size
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import Normalize
@@ -252,7 +252,6 @@ def draw_map(summary, condition, width_max, colour_limit):
     ax.set(xlim=(-0.2, 11), ylim=(-2.23, 5.95))
     ax.axis("off")
     fig.suptitle(
-        f"{FIGURE_NAMES[condition].split('_')[0].replace('Figure', 'Figure ')}: "
         f"Variant differences along signalling routes  |  {TITLES[condition]}",
         x=0.04,
         ha="left",
@@ -261,6 +260,7 @@ def draw_map(summary, condition, width_max, colour_limit):
         color="#263B49",
     )
     fig.subplots_adjust(left=0.025, right=0.995, top=0.91, bottom=0.06)
+    add_panel_label(fig, "A" if condition == "untreated" else "B")
     return fig
 
 
