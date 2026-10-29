@@ -9,6 +9,7 @@ import pandas as pd
 
 from .drug_prediction import select_top_pairs
 from .perturbations import PredictionScenario, parameter_activity_map
+from .results import summarize_fit_values
 
 
 REACTION_LABELS = {
@@ -132,3 +133,88 @@ def simulate_ranked_fluxes(
                             "matched_change_percent": float(change),
                         })
     return pd.DataFrame(rows), selected
+
+
+
+# The two Figure 3 contexts use the existing virtual pALK perturbation.
+ACTIVITY_CONDITIONS = (("untreated", 1.0), ("alk_inhibition_80", 0.2))
+ACTIVITY_COLUMN = "integrated_absolute_net_activity"
+
+
+def integrated_reaction_activities(engine: Any, solution: Any) -> dict[int, float]:
+    """Integrate |net rate|, including reversals, using the actual solver context."""
+    rates = engine.model.equation.flux(
+        solution.t, solution.y, solution.context_parameters, maximum=np.maximum,
+    )
+    reaction_ids = sorted(rates)
+    values = np.column_stack([rates[index] for index in reaction_ids])
+    if values.shape != (len(solution.t), len(reaction_ids)) or not np.all(np.isfinite(values)):
+        raise ValueError("Invalid reaction flux trajectory.")
+    activities = np.trapezoid(np.abs(values), solution.t, axis=0)
+    return dict(zip(reaction_ids, activities))
+
+
+def simulate_reaction_activities(
+    *, engine: Any, fits: Sequence[Any], variants: Sequence[str],
+) -> pd.DataFrame:
+    """Evaluate every model reaction in untreated and 80% ALK-inhibited cells."""
+    rows = []
+    for fit in fits:
+        engine.validate_fit(fit)
+        for variant in variants:
+            for condition, alk_activity in ACTIVITY_CONDITIONS:
+                activities, _ = parameter_activity_map(engine.model, {"pALK": alk_activity})
+                solution = engine.solve_context(
+                    fit.parameters, fit.initial_values, variant=variant,
+                    with_hrg=False, parameter_activities=activities,
+                )
+                for reaction, activity in integrated_reaction_activities(engine, solution).items():
+                    rows.append({
+                        "model": fit.model, "fit_id": fit.fit_id, "seed": fit.seed,
+                        "variant": variant, "condition": condition,
+                        "reaction_id": reaction, ACTIVITY_COLUMN: activity,
+                    })
+    return pd.DataFrame(rows)
+
+
+def summarize_reaction_activities(
+    source: pd.DataFrame, reactions: Sequence[int],
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Pair V1/V3 within each fit; never substitute a ratio of ensemble medians.
+
+    Zero rates remain in the source table. The selected map reactions require
+    positive paired activities for finite ratios/log colours, without pseudocounts.
+    """
+    groups = ["model", "condition", "reaction_id"]
+    keys = [*groups, "fit_id"]
+    data = source.loc[source["reaction_id"].isin(reactions)].copy()
+    if data.empty or data.duplicated([*keys, "variant"]).any():
+        raise ValueError("Reaction activities are empty or contain duplicate fit/variant rows.")
+    pairs = data.pivot(index=keys, columns="variant", values=ACTIVITY_COLUMN)
+    if set(pairs.columns) != {"V1", "V3"}:
+        raise ValueError("Reaction activities require both V1 and V3.")
+    if not np.isfinite(pairs.to_numpy()).all() or (pairs <= 0).any().any():
+        raise ValueError("Map ratios require positive, finite V1/V3 pairs; no pseudocount is used.")
+    pairs = pairs.reset_index()
+    for model, subset in pairs.groupby("model"):
+        expected = pd.MultiIndex.from_product(
+            [[name for name, _ in ACTIVITY_CONDITIONS], reactions, subset["fit_id"].unique()],
+            names=keys[1:],
+        )
+        actual = pd.MultiIndex.from_frame(subset[keys[1:]])
+        if not actual.sort_values().equals(expected.sort_values()):
+            raise ValueError(f"Missing or mismatched fits, conditions or reactions for {model}.")
+    pairs["ratio_V3_over_V1"] = pairs["V3"] / pairs["V1"]
+    if not np.isfinite(pairs["ratio_V3_over_V1"]).all():
+        raise ValueError("Non-finite paired activity ratio.")
+    summary = summarize_fit_values(pairs, groups, ["ratio_V3_over_V1"]).rename(columns={
+        "n_fits": "n_pairs", "ratio_V3_over_V1_median": "median_paired_ratio",
+        "ratio_V3_over_V1_q25": "q25_paired_ratio", "ratio_V3_over_V1_q75": "q75_paired_ratio",
+    }).drop(columns="ratio_V3_over_V1_n_defined")
+    medians = pairs.groupby(groups)[["V1", "V3"]].median().rename(columns={
+        "V1": "median_activity_V1", "V3": "median_activity_V3",
+    })
+    pooled = data.groupby(groups)[ACTIVITY_COLUMN].median().rename("pooled_median_activity")
+    summary = summary.join(medians, on=groups).join(pooled, on=groups)
+    summary["log2_median_paired_ratio"] = np.log2(summary["median_paired_ratio"])
+    return pairs, summary

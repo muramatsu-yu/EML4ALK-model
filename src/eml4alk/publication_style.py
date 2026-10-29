@@ -1,5 +1,14 @@
 """Shared figure dimensions, typography, pathway colors and panel labels."""
 
+import math
+import re
+
+from matplotlib.text import Text
+from matplotlib.transforms import IdentityTransform
+
+
+VARIANT_DIFFERENCE_CMAP = "coolwarm"
+
 MM = 1 / 25.4
 FULL_WIDTH = 180.0
 HALF_WIDTH = 88.0
@@ -57,11 +66,76 @@ TARGET_COLORS = {target: PATHWAY_COLORS[pathway]
                  for pathway, targets in PATHWAY_TARGETS.items() for target in targets}
 
 
+_TARGET_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9_])(" + "|".join(map(re.escape, TARGET_COLORS)) + r")(?![A-Za-z0-9_])"
+)
+
+
+def _target_label_parts(text, default_color):
+    """Color complete target names, leaving separators and annotations unchanged."""
+    end = 0
+    for match in _TARGET_PATTERN.finditer(text):
+        if match.start() > end:
+            yield text[end:match.start()], default_color
+        yield match.group(), TARGET_COLORS[match.group()]
+        end = match.end()
+    if end < len(text):
+        yield text[end:], default_color
+
+
+class _PathwayText(Text):
+    """Measure a normal tick label, then draw its protein names in pathway colors."""
+
+    def draw(self, renderer):
+        if not self.get_visible() or not self.get_text():
+            return
+        if self.get_usetex() or "\n" in self.get_text() or "$" in self.get_text():
+            return super().draw(renderer)
+        # Matplotlib has no public baseline-layout API. Keep its own layout so
+        # rotated labels have exactly the same alignment and tight-layout bounds.
+        _, layout, _ = self._get_layout(renderer)
+        origin = self.get_transform().transform(self.get_unitless_position())
+        x, y = origin + layout[0][2:]
+        angle = math.radians(self.get_rotation())
+        prefix = ""
+        for part, color in _target_label_parts(self.get_text(), self.get_color()):
+            advance = renderer.get_text_width_height_descent(
+                prefix, self.get_fontproperties(), ismath=False
+            )[0] if prefix else 0.0
+            fragment = Text()
+            fragment.update_from(self)
+            fragment.set_figure(self.get_figure())
+            fragment.set_transform(IdentityTransform())
+            fragment.set_position((x + advance * math.cos(angle),
+                                   y + advance * math.sin(angle)))
+            fragment.set_text(part)
+            fragment.set_color(color)
+            fragment.set_horizontalalignment("left")
+            fragment.set_verticalalignment("baseline")
+            fragment.set_rotation_mode("anchor")
+            fragment.draw(renderer)
+            prefix += part
+        self.stale = False
+
+
 def color_target_labels(ax) -> None:
-    """Color exact single-protein tick labels with the public Text.set_color API."""
-    for label in ax.get_xticklabels() + ax.get_yticklabels():
-        if label.get_text() in TARGET_COLORS:
-            label.set_color(TARGET_COLORS[label.get_text()])
+    """Color each target in tick labels, retaining original text and placement."""
+    for axis in (ax.xaxis, ax.yaxis):
+        for tick in axis.get_major_ticks():
+            for attr in ("label1", "label2"):
+                label = getattr(tick, attr)
+                text = label.get_text()
+                if text in TARGET_COLORS:
+                    label.set_color(TARGET_COLORS[text])
+                elif _TARGET_PATTERN.search(text) and not isinstance(label, _PathwayText):
+                    colored = _PathwayText()
+                    colored.update_from(label)
+                    colored.set_text(text)
+                    colored.set_position(label.get_position())
+                    colored.set_rotation_mode(label.get_rotation_mode())
+                    colored.set_figure(label.get_figure())
+                    colored.axes = label.axes
+                    setattr(tick, attr, colored)
 
 
 def add_pathway_legend(fig, *, y: float, targets=None) -> None:

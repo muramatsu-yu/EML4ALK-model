@@ -14,7 +14,7 @@ from .drug_prediction import target_pairs
 from .perturbations import PredictionScenario, TARGET_EFFECTS
 from .plotting import _rank_matrix, _save
 from .publication_style import (
-    FONT, FULL_WIDTH, MM, add_colorbar_end_labels, add_panel_label,
+    FONT, FULL_WIDTH, MM, VARIANT_DIFFERENCE_CMAP, add_colorbar_end_labels, add_panel_label,
     add_pathway_legend, color_target_labels, figure_size,
 )
 
@@ -215,7 +215,7 @@ def plot_rank_comparisons(
     limit = max(float(np.nanmax(np.abs(matrix))) for matrix in differences.values())
     # An all-zero difference still needs a readable, symmetric colorbar.
     difference_norm = Normalize(vmin=-max(limit, 1.0), vmax=max(limit, 1.0))
-    difference_cmap = plt.get_cmap("coolwarm").copy()
+    difference_cmap = plt.get_cmap(VARIANT_DIFFERENCE_CMAP).copy()
     difference_cmap.set_bad("#e2e2e2")
     ncols = len(difference_scenarios)
     fig, axes, colorbar_ax = _comparison_grid(1, ncols)

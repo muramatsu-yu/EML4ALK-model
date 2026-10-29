@@ -18,7 +18,7 @@ import pandas as pd
 
 from .publication_style import (
     FONT, MM, FULL_WIDTH, HALF_WIDTH, RC, figure_size,
-    add_colorbar_end_labels, add_panel_label, add_pathway_legend,
+    add_colorbar_end_labels, add_panel_label, add_pathway_legend, color_target_labels,
 )
 
 from .simulation import PROTEIN_INTEGRAL_POOLS, TimeCourses
@@ -563,6 +563,7 @@ def _top_pair_comparison(
             ax.scatter(position + rng.uniform(-.18, .18, len(points)), points,
                        s=5, color="tab:blue", alpha=.45)
         ax.set_xticks(positions, labels, rotation=45, ha="right")
+        color_target_labels(ax)
         ax.set_ylabel("Inhibition rank (1 = lowest viability)" if column == 0 else "")
         ax.grid(axis="y", alpha=.3)
         ax.set_title(variant, fontweight="bold")
@@ -647,6 +648,7 @@ def plot_parameter_set_rank_heatmaps(
         fig, ax = plt.subplots(figsize=figure_size(width, height))
         image = ax.imshow(matrix.to_numpy(float), cmap="viridis_r", aspect="auto")
         ax.set_xticks(range(len(pair_order)), pair_order, rotation=90)
+        color_target_labels(ax)
         ax.set_yticks([])
         ax.set_xlabel("")
         ax.set_ylabel("Accepted parameter set")
@@ -871,6 +873,7 @@ def plot_reaction_fluxes(
         _individuals_and_boxplots(ax, reaction_data, category="condition", categories=categories,
                                   value="matched_change_percent", variants=variants)
         ax.set_xticks(range(len(categories)), categories, rotation=55, ha="right", fontsize=FONT["tick"])
+        color_target_labels(ax)
         ax.set_xlabel("")
         ax.set_ylabel("Change in flux (%)" if col == 0 else "")
         ax.set_title(textwrap.fill(f"R{reaction}: {title}", width=48), fontsize=FONT["heading"])

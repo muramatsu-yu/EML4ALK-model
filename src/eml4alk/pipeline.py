@@ -14,7 +14,10 @@ from .config import estimation_seeds, load_config, resolve_project_path
 from .data import load_training_data
 from .drug_prediction import summarize_ranks
 from .estimation import run_estimation
-from .mechanistic_analysis import simulate_ranked_fluxes
+from .mechanistic_analysis import (
+    simulate_ranked_fluxes, simulate_reaction_activities, summarize_reaction_activities,
+)
+from .reaction_activity_plotting import EDGES, plot_reaction_activity_maps
 from .rank_comparison_plotting import plot_rank_comparisons
 from .perturbations import scenarios_from_config
 from .plotting import (
@@ -121,11 +124,20 @@ def _write_prediction_outputs(
         time_step_seconds=float(config["simulation"]["time_course_step_seconds"]),
     )
     parameters = parameter_long_table(fits)
+    activities = simulate_reaction_activities(
+        engine=dynamics_engine, fits=fits, variants=variants,
+    )
+    pairs, activity_summary = summarize_reaction_activities(activities, tuple(EDGES))
     tables_dir.mkdir(parents=True, exist_ok=True)
     dose.to_csv(tables_dir / "dose_response_predictions.csv", index=False)
     parameters.to_csv(tables_dir / "fitted_parameters.csv", index=False)
     protein_integrals.to_csv(tables_dir / "protein_integrals.csv", index=False)
-    tables = {"dose": dose, "parameters": parameters, "protein_integrals": protein_integrals}
+    for name, frame in (("reaction_activities", activities),
+                        ("paired_reaction_activities", pairs),
+                        ("reaction_activity_summary", activity_summary)):
+        frame.to_csv(tables_dir / f"{name}.csv", index=False)
+    tables = {"dose": dose, "parameters": parameters, "protein_integrals": protein_integrals,
+              "reaction_activity_summary": activity_summary}
     for suffix, key, *_ in PAIR_ANALYSES:
         tables.update(_write_pair_outputs(
             viability_engine=viability_engine, dynamics_engine=dynamics_engine,
@@ -170,6 +182,9 @@ def _generate_plots(
     formats = tuple(str(item) for item in config["plotting"]["formats"])
     dpi = int(config["plotting"]["dpi"])
     if prediction_tables:
+        plot_reaction_activity_maps(
+            prediction_tables["reaction_activity_summary"], figures_dir, formats=formats, dpi=dpi,
+        )
         plot_protein_integrals(
             prediction_tables["protein_integrals"], figures_dir, formats=formats, dpi=dpi,
         )
@@ -256,6 +271,7 @@ def _replot_saved_run(run_root: Path, models: Sequence[str], config: dict[str, A
     filenames = {
         "dose": "dose_response_predictions.csv", "parameters": "fitted_parameters.csv",
         "protein_integrals": "protein_integrals.csv", "sensitivity": "sensitivity.csv",
+        "reaction_activity_summary": "reaction_activity_summary.csv",
     }
     for suffix, *_ in PAIR_ANALYSES:
         for name, stem in (("ranked", "drug_pair_predictions"),
