@@ -104,7 +104,7 @@ def _comparison_grid(nrows: int, ncols: int) -> tuple[plt.Figure, np.ndarray, pl
     # Leave room for the rotated variant headings at the left edge.
     left = 15.5 if nrows > 1 else 11.0
     bottom, right = 19.0, 11.5
-    top = 17.0 if nrows > 1 else 13.0
+    top = 22.0 if nrows > 1 else 18.0
     side = (FULL_WIDTH - left - right - 3 * column_gap) / 4 if nrows > 1 else 37.0
     grid_width = ncols * side + (ncols - 1) * column_gap
     grid_height = nrows * side + (nrows - 1) * row_gap
@@ -173,6 +173,7 @@ def plot_rank_comparisons(
     output_dir: Path,
     *,
     scenarios: Sequence[PredictionScenario],
+    pair_inhibition: float,
     figure_prefix: str = "Figure4",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
@@ -202,6 +203,9 @@ def plot_rank_comparisons(
     # Keep the longer endpoint words clear of the final protein tick labels.
     add_colorbar_end_labels(colorbar, top="Weak", bottom="Strong", ha="left")
     fig.suptitle("Mean inhibition rank", y=1 - 2 * MM / fig.get_figheight(), fontsize=FONT["title"])
+    fig.text(.5, 1 - 6.5 * MM / fig.get_figheight(),
+             f"Pair-target inhibition: {100 * pair_inhibition:g}%",
+             ha="center", va="top", fontsize=FONT["label"])
     _background_headings(fig, axes, scenarios)
     add_pathway_legend(fig, y=5 * MM / fig.get_figheight())
     add_panel_label(fig, "A")
@@ -230,6 +234,9 @@ def plot_rank_comparisons(
     # Positive V3 - V1 means the smaller (stronger) inhibition rank is V1.
     add_colorbar_end_labels(colorbar, top="V1", bottom="V3")
     fig.suptitle("Mean inhibition-rank difference (V3 − V1)", y=1 - 2 * MM / fig.get_figheight(), fontsize=FONT["title"])
+    fig.text(.5, 1 - 6.5 * MM / fig.get_figheight(),
+             f"Pair-target inhibition: {100 * pair_inhibition:g}%",
+             ha="center", va="top", fontsize=FONT["label"])
     add_pathway_legend(fig, y=5 * MM / fig.get_figheight())
     add_panel_label(fig, "B")
     paths.extend(_save(fig, output_dir / f"{figure_prefix}B_rank_difference_comparison", formats, dpi))

@@ -41,20 +41,20 @@ NODES = {
     "aPI3K": (4.79, 3.35),
     "PIP3": (6.17, 3.35),
     "pAKT": (7.55, 3.35),
-    "pALK + Shc": (0.65, 0.45),
-    "pALK:Shc": (2.03, 0.45),
-    "pALK:pShc": (3.41, 0.45),
-    "pShc:GS": (4.79, 0.45),
-    "Ras-GTP": (6.17, 0.45),
-    "aRaf": (7.55, 0.45),
-    "pMEK": (8.93, 0.45),
-    "pERK": (10.31, 0.45),
-    "pErbB1 + Shc": (0.65, -0.80),
-    "pErbB1:Shc": (2.03, -0.80),
-    "pErbB1:pShc": (3.41, -0.80),
-    "pErbB2/3 + Shc": (0.65, -1.85),
-    "pErbB2/3:Shc": (2.03, -1.85),
-    "pErbB2/3:pShc": (3.41, -1.85),
+    "pALK + Shc": (0.65, -0.05),
+    "pALK:Shc": (2.03, -0.05),
+    "pALK:pShc": (3.41, -0.05),
+    "pShc:GS": (4.79, -0.05),
+    "Ras-GTP": (6.17, -0.05),
+    "aRaf": (7.55, -0.05),
+    "pMEK": (8.93, -0.05),
+    "pERK": (10.31, -0.05),
+    "pErbB1 + Shc": (0.65, -1.30),
+    "pErbB1:Shc": (2.03, -1.30),
+    "pErbB1:pShc": (3.41, -1.30),
+    "pErbB2/3 + Shc": (0.65, -2.35),
+    "pErbB2/3:Shc": (2.03, -2.35),
+    "pErbB2/3:pShc": (3.41, -2.35),
 }
 EDGES = {
     3: ("pErbB1 + PI3K", "pErbB1:PI3K"),
@@ -131,7 +131,7 @@ def ribbon(ax, x0, y0, x1, y1, h, color):
 def draw_map(summary, condition, width_max, colour_limit):
     d = summary[summary.condition.eq(condition)].set_index("reaction_id")
     norm = Normalize(-colour_limit, colour_limit)
-    fig, ax = plt.subplots(figsize=figure_size(FULL_WIDTH, FULL_WIDTH * 8.05 / 13.3))
+    fig, ax = plt.subplots(figsize=figure_size(FULL_WIDTH, FULL_WIDTH * 8.55 / 13.3))
     ax.text(
         0.23,
         5.55,
@@ -142,7 +142,7 @@ def draw_map(summary, condition, width_max, colour_limit):
     )
     ax.text(
         0.23,
-        1.32,
+        0.82,
         "ALK / ErbB → GS → ERK",
         fontsize=FONT["tick"],
         weight="bold",
@@ -230,7 +230,7 @@ def draw_map(summary, condition, width_max, colour_limit):
     ax.text(right, 4.10, "Higher in V3", ha="right", fontsize=FONT["tick"], color=CMAP(1.0))
     ax.text(
         8.2,
-        -0.05,
+        -0.55,
         "Width: square root of pooled median activity",
         ha="center",
         fontsize=FONT["tick"],
@@ -242,14 +242,14 @@ def draw_map(summary, condition, width_max, colour_limit):
         ribbon(
             ax,
             x,
-            -0.49,
+            -0.99,
             x + 0.6,
-            -0.49,
+            -0.99,
             MAX_WIDTH * np.sqrt(value / width_max),
             "#637581",
         )
-        ax.text(x + 0.3, -0.85, f"{value:g}", ha="center", fontsize=FONT["tick"], color="#637581")
-    ax.set(xlim=(-0.2, 11), ylim=(-2.23, 5.95))
+        ax.text(x + 0.3, -1.35, f"{value:g}", ha="center", fontsize=FONT["tick"], color="#637581")
+    ax.set(xlim=(-0.2, 11), ylim=(-2.73, 5.95))
     ax.axis("off")
     fig.suptitle(
         f"Variant differences along signalling routes  |  {TITLES[condition]}",

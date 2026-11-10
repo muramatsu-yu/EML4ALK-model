@@ -48,12 +48,12 @@ def _save(fig: plt.Figure, output_stem: Path, formats: Sequence[str], dpi: int) 
 
 # Display names only: CSV identifiers and condition selection stay unchanged.
 DRUG_LABELS = {
-    "AKTVIII": ("AKTi", "AKTVIII"),
+    "AKTVIII": ("AKTi", "AKT VIII"),
     "ERL": ("EGFRi", "Erlotinib"),
     "LOR": ("ALKi", "Lorlatinib"),
     "MEKi": ("MEKi", "U0126"),
     "SAP": ("ErbB2/3i", "Sapitinib"),
-    "HRG": ("HRG", "Heregulin"),
+    "HRG": ("HRG", None),
 }
 
 
@@ -510,6 +510,7 @@ def plot_rank_summaries(
     output_dir: Path,
     *,
     ranked_predictions: pd.DataFrame,
+    pair_inhibition: float,
     top_n: int = 10,
     figure_prefix: str = "Figure4",
     formats: Sequence[str] = ("png", "pdf", "svg"),
@@ -528,12 +529,14 @@ def plot_rank_summaries(
     baseline = prediction_summary.loc[prediction_summary["scenario"] == "baseline"]
     if baseline.empty:
         return []
-    fig = _top_pair_comparison(baseline, ranked_predictions, top_n=top_n)
+    fig = _top_pair_comparison(baseline, ranked_predictions, top_n=top_n,
+                               pair_inhibition=pair_inhibition)
     return _save(fig, output_dir / f"{figure_prefix}C_top_pairs_comparison", formats, dpi)
 
 
 def _top_pair_comparison(
-    summary: pd.DataFrame, ranked_predictions: pd.DataFrame, *, top_n: int
+    summary: pd.DataFrame, ranked_predictions: pd.DataFrame, *, top_n: int,
+    pair_inhibition: float,
 ) -> plt.Figure:
     """Compare per-fit ranks of the top baseline pairs across variants."""
     variants = sorted(summary["variant"].unique())
@@ -570,6 +573,8 @@ def _top_pair_comparison(
         visible_targets.extend(labels)
         pair_counts.append(len(subset))
     axes[0, 0].set_ylim(.5, max(pair_counts) + .5)
+    fig.text(.5, 1 - 2 / height, f"Pair-target inhibition: {100 * pair_inhibition:g}%",
+             ha="center", va="top", fontsize=FONT["heading"])
     add_pathway_legend(fig, y=5 / height, targets=visible_targets)
     add_panel_label(fig, "C")
     return fig
@@ -579,6 +584,7 @@ def plot_parameter_set_rank_heatmaps(
     ranked_predictions: pd.DataFrame,
     output_dir: Path,
     *,
+    pair_inhibition: float,
     figure_prefix: str = "Figure5",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
@@ -652,7 +658,8 @@ def plot_parameter_set_rank_heatmaps(
         ax.set_yticks([])
         ax.set_xlabel("")
         ax.set_ylabel("Accepted parameter set")
-        ax.set_title(f"Parameter-set inhibition ranks — EML4::ALK {variant}")
+        ax.set_title(f"Parameter-set inhibition ranks — EML4::ALK {variant}\n"
+                     f"Pair-target inhibition: {100 * pair_inhibition:g}%")
         colorbar = fig.colorbar(image, ax=ax, label="Inhibition rank (1 = lowest viability)")
         add_colorbar_end_labels(colorbar, top="Weak", bottom="Strong")
         add_pathway_legend(fig, y=5 * MM / fig.get_figheight(), targets=pair_order)
@@ -834,6 +841,7 @@ def plot_protein_integrals(
 
 def plot_reaction_fluxes(
     fluxes: pd.DataFrame, output_dir: Path, *,
+    pair_inhibition: float,
     reactions: Sequence[int] = (3, 6, 12, 15, 20, 23, 39, 44),
     figure_prefix: str = "FigureS10",
     formats: Sequence[str] = ("png", "pdf", "svg"), dpi: int = 300,
@@ -864,7 +872,7 @@ def plot_reaction_fluxes(
     ncols = 2
     nrows = math.ceil(len(reactions) / ncols)
     fig, axes = plt.subplots(nrows, ncols,
-                             figsize=figure_size(FULL_WIDTH, 35 * nrows + 34),
+                             figsize=figure_size(FULL_WIDTH, 35 * nrows + 39),
                              squeeze=False, sharex=True, sharey=True)
     for index, (ax, reaction) in enumerate(zip(axes.flat, reactions)):
         col = index % ncols
@@ -888,7 +896,12 @@ def plot_reaction_fluxes(
     for handle in key.legend_handles:
         handle.set_alpha(1)
         handle.set_sizes([8])
-    fig.suptitle("Flux response to inhibition", y=.99).set_in_layout(False)
+    fig.suptitle("Flux response to inhibition",
+                 y=1 - 2 * MM / fig.get_figheight()).set_in_layout(False)
+    fig.text(.5, 1 - 6.5 * MM / fig.get_figheight(),
+             f"Pair-target inhibition: {100 * pair_inhibition:g}%",
+             ha="center", va="top", fontsize=FONT["label"])
     add_pathway_legend(fig, y=5 * MM / fig.get_figheight(), targets=categories)
-    fig.tight_layout(rect=(0, 8 * MM / fig.get_figheight(), 1, .965), h_pad=2.)
+    fig.tight_layout(rect=(0, 8 * MM / fig.get_figheight(),
+                           1, 1 - 11 * MM / fig.get_figheight()), h_pad=2.)
     return _save(fig, output_dir / f"{figure_prefix}_reaction_flux_change", formats, dpi)

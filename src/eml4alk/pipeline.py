@@ -204,23 +204,33 @@ def _generate_plots(
             prediction_tables["parameters"], figures_dir, formats=formats, dpi=dpi,
         )
         for suffix, _, rank_prefix, fit_prefix, flux_prefix in PAIR_ANALYSES:
+            # Use the saved perturbations so redraws describe the actual analysis.
+            inhibitions = np.unique(prediction_tables[f"ranked{suffix}"][
+                ["target_a_inhibition", "target_b_inhibition"]].to_numpy(dtype=float))
+            if len(inhibitions) != 1 or not 0 < inhibitions[0] < 1:
+                raise PipelineError("Pair-inhibition figures require one shared inhibition fraction.")
+            pair_inhibition = float(inhibitions[0])
             plot_rank_summaries(
                 prediction_tables[f"rank_summary{suffix}"], figures_dir,
                 ranked_predictions=prediction_tables[f"ranked{suffix}"],
+                pair_inhibition=pair_inhibition,
                 top_n=int(config["plotting"]["top_pairs"]), formats=formats, dpi=dpi,
                 figure_prefix=rank_prefix,
             )
             plot_rank_comparisons(
                 prediction_tables[f"rank_summary{suffix}"], figures_dir,
                 scenarios=scenarios_from_config(config), formats=formats, dpi=dpi,
+                pair_inhibition=pair_inhibition,
                 figure_prefix=rank_prefix,
             )
             plot_parameter_set_rank_heatmaps(
                 prediction_tables[f"ranked{suffix}"], figures_dir, formats=formats, dpi=dpi,
+                pair_inhibition=pair_inhibition,
                 figure_prefix=fit_prefix,
             )
             plot_reaction_fluxes(
                 prediction_tables[f"fluxes{suffix}"], figures_dir,
+                pair_inhibition=pair_inhibition,
                 reactions=config["plotting"].get("flux_reactions", [3, 6, 12, 15, 20, 23, 39, 44]),
                 formats=formats, dpi=dpi, figure_prefix=flux_prefix,
             )
