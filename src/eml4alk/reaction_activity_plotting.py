@@ -292,10 +292,6 @@ def draw_map(summary, condition, width_max, colour_limit):
         weight="bold",
         color="#263B49",
     )
-    fig.text(.04, .045,
-             "Box colours echo adjacent reaction activity; shared pools are neutral.\n"
-             "Pale fills aid reading; box colour does not measure protein abundance or causal control.",
-             fontsize=FONT["tick"], color="#637581", va="center")
     fig.subplots_adjust(left=0.025, right=0.995, top=0.91, bottom=0.11)
     add_panel_label(fig, "A" if condition == "untreated" else "B")
     return fig
