@@ -1,7 +1,11 @@
 """Reaction-activity maps with shared scales for the two ALK conditions.
 
 Ribbons show reaction activity along signalling routes, not conserved material
-flow. Calculations and paired summaries live in mechanistic_analysis.
+flow. Box outlines echo the single incoming reaction, or the outgoing reaction
+for a route's starting box. Shared pools with multiple incoming reactions stay
+neutral. Box fills are pale versions of the outlines; they do not encode
+protein abundance or causal control. Calculations and paired summaries live
+in mechanistic_analysis.
 """
 from __future__ import annotations
 
@@ -29,32 +33,32 @@ MAX_WIDTH = 0.34
 CMAP = plt.get_cmap(VARIANT_DIFFERENCE_CMAP).reversed()
 
 NODES = {
-    "pErbB1 + PI3K": (0.65, 4.60),
-    "pErbB1:PI3K": (2.03, 4.60),
-    "pErbB1:aPI3K": (3.41, 4.60),
-    "pErbB2/3 + PI3K": (0.65, 3.35),
-    "pErbB2/3:PI3K": (2.03, 3.35),
-    "pErbB2/3:aPI3K": (3.41, 3.35),
-    "pALK + PI3K": (0.65, 2.10),
-    "pALK:PI3K": (2.03, 2.10),
-    "pALK:aPI3K": (3.41, 2.10),
-    "aPI3K": (4.79, 3.35),
-    "PIP3": (6.17, 3.35),
-    "pAKT": (7.55, 3.35),
-    "pALK + Shc": (0.65, -0.05),
-    "pALK:Shc": (2.03, -0.05),
-    "pALK:pShc": (3.41, -0.05),
-    "pShc:GS": (4.79, -0.05),
-    "Ras-GTP": (6.17, -0.05),
-    "aRaf": (7.55, -0.05),
-    "pMEK": (8.93, -0.05),
-    "pERK": (10.31, -0.05),
-    "pErbB1 + Shc": (0.65, -1.30),
-    "pErbB1:Shc": (2.03, -1.30),
-    "pErbB1:pShc": (3.41, -1.30),
-    "pErbB2/3 + Shc": (0.65, -2.35),
-    "pErbB2/3:Shc": (2.03, -2.35),
-    "pErbB2/3:pShc": (3.41, -2.35),
+    "pErbB1 + PI3K": (0.65, 5.40),
+    "pErbB1:PI3K": (2.03, 5.40),
+    "pErbB1:aPI3K": (3.41, 5.40),
+    "pErbB2/3 + PI3K": (0.65, 3.95),
+    "pErbB2/3:PI3K": (2.03, 3.95),
+    "pErbB2/3:aPI3K": (3.41, 3.95),
+    "pALK + PI3K": (0.65, 2.50),
+    "pALK:PI3K": (2.03, 2.50),
+    "pALK:aPI3K": (3.41, 2.50),
+    "aPI3K": (5.79, 3.95),
+    "PIP3": (7.17, 3.95),
+    "pAKT": (8.55, 3.95),
+    "pALK + Shc": (0.65, 0.00),
+    "pALK:Shc": (2.03, 0.00),
+    "pALK:pShc": (3.41, 0.00),
+    "pShc:GS": (5.79, 0.00),
+    "Ras-GTP": (7.17, 0.00),
+    "aRaf": (8.55, 0.00),
+    "pMEK": (9.93, 0.00),
+    "pERK": (11.31, 0.00),
+    "pErbB1 + Shc": (0.65, -1.45),
+    "pErbB1:Shc": (2.03, -1.45),
+    "pErbB1:pShc": (3.41, -1.45),
+    "pErbB2/3 + Shc": (0.65, -2.90),
+    "pErbB2/3:Shc": (2.03, -2.90),
+    "pErbB2/3:pShc": (3.41, -2.90),
 }
 EDGES = {
     3: ("pErbB1 + PI3K", "pErbB1:PI3K"),
@@ -94,11 +98,35 @@ def node_label(name):
     return name
 
 
-def ribbon(ax, x0, y0, x1, y1, h, color):
-    mid = (x0 + x1) / 2
+def node_colours(name, summary, norm):
+    """Echo an unambiguous adjacent reaction without aggregating shared inputs."""
+    incoming = [rid for rid, (_, target) in EDGES.items() if target == name]
+    adjacent = incoming or [rid for rid, (source, _) in EDGES.items() if source == name]
+    if len(adjacent) != 1:
+        return "#F5F6F7", "#8A969F"
+    colour = np.asarray(CMAP(norm(summary.loc[adjacent[0], "log2_median_paired_ratio"])))
+    fill = .38 * colour[:3] + .62  # Blend with white to preserve label contrast.
+    return fill, colour
+
+
+def pathway_bracket(ax, bottom, top, label):
+    """Group the three receptor routes leading into each signalling pathway."""
+    x, cap = -.18, .15
+    ax.plot([x+cap, x, x, x+cap], [top, top, bottom, bottom],
+            color="#637581", linewidth=.9, solid_capstyle="round")
+    ax.text(x-.32, (top+bottom)/2, label, rotation=90,
+            ha="center", va="center", fontsize=FONT["tick"],
+            weight="bold", color="#263B49")
+
+
+def ribbon(ax, x0, y0, x1, y1, h, color, *, departure_fraction=0.0):
+    # Leave a horizontal departure beneath the label before a branch bends.
+    departure = x0 + departure_fraction * (x1 - x0)
+    mid = (departure + x1) / 2
     tip = 0.08
     verts = [
         (x0, y0 + h / 2),
+        (departure, y0 + h / 2),
         (mid, y0 + h / 2),
         (mid, y1 + h / 2),
         (x1 - tip, y1 + h / 2),
@@ -106,11 +134,13 @@ def ribbon(ax, x0, y0, x1, y1, h, color):
         (x1 - tip, y1 - h / 2),
         (mid, y1 - h / 2),
         (mid, y0 - h / 2),
+        (departure, y0 - h / 2),
         (x0, y0 - h / 2),
         (x0, y0 + h / 2),
     ]
     codes = [
         MplPath.MOVETO,
+        MplPath.LINETO,
         MplPath.CURVE4,
         MplPath.CURVE4,
         MplPath.CURVE4,
@@ -119,6 +149,7 @@ def ribbon(ax, x0, y0, x1, y1, h, color):
         MplPath.CURVE4,
         MplPath.CURVE4,
         MplPath.CURVE4,
+        MplPath.LINETO,
         MplPath.CLOSEPOLY,
     ]
     ax.add_patch(
@@ -131,10 +162,10 @@ def ribbon(ax, x0, y0, x1, y1, h, color):
 def draw_map(summary, condition, width_max, colour_limit):
     d = summary[summary.condition.eq(condition)].set_index("reaction_id")
     norm = Normalize(-colour_limit, colour_limit)
-    fig, ax = plt.subplots(figsize=figure_size(FULL_WIDTH, FULL_WIDTH * 8.55 / 13.3))
+    fig, ax = plt.subplots(figsize=figure_size(FULL_WIDTH, FULL_WIDTH * 10.6 / 13.3))
     ax.text(
         0.23,
-        5.55,
+        6.55,
         "ALK / ErbB → PI3K → AKT",
         fontsize=FONT["tick"],
         weight="bold",
@@ -142,7 +173,7 @@ def draw_map(summary, condition, width_max, colour_limit):
     )
     ax.text(
         0.23,
-        0.82,
+        1.10,
         "ALK / ErbB → GS → ERK",
         fontsize=FONT["tick"],
         weight="bold",
@@ -167,17 +198,15 @@ def draw_map(summary, condition, width_max, colour_limit):
             y1,
             MAX_WIDTH * np.sqrt(row.pooled_median_activity / width_max),
             colour,
+            departure_fraction=.72 if not np.isclose(y0, y1) else 0.0,
         )
-        tx, ty = (x0 + x1) / 2, (y0 + y1) / 2 + 0.46
-        if rid in (8, 17):
-            # Keep both converging ErbB links visible behind their labels.
-            tx, ty = 4.60, y0 + 0.23
-        if rid in (5, 14, 22):
-            tx, ty = 4.12, {5: 4.40, 14: 3.73, 22: 2.36}[rid]
+        # One rule for every reaction: centred above the departure row.
+        tx, ty = (x0 + x1) / 2, y0 + .60
         ax.text(
             tx,
             ty,
             f"R{rid}\n{row.median_paired_ratio:.2f}×",
+            gid=f"reaction-label-{rid}",
             ha="center",
             va="center",
             fontsize=FONT["tick"],
@@ -190,15 +219,16 @@ def draw_map(summary, condition, width_max, colour_limit):
         label = node_label(name)
         height = 0.52 if "\n" in label else 0.32
         w = node_width(name)
+        fill, outline = node_colours(name, d, norm)
         ax.add_patch(
             FancyBboxPatch(
                 (x - w / 2, y - height / 2),
                 w,
                 height,
                 boxstyle="round,pad=0.035,rounding_size=0.04",
-                facecolor="white",
-                edgecolor="#8A969F",
-                linewidth=0.85,
+                facecolor=fill,
+                edgecolor=outline,
+                linewidth=1.05,
                 zorder=4,
             )
         )
@@ -206,8 +236,11 @@ def draw_map(summary, condition, width_max, colour_limit):
             x, y, label, ha="center", va="center", fontsize=FONT["tick"], color="#263B49", zorder=5
         )
 
+    pathway_bracket(ax, 2.15, 5.78, "PI3K/AKT signalling")
+    pathway_bracket(ax, -3.25, .35, "RAS/MAPK signalling")
+
     # Keep the colour key aligned with the fixed network layout.
-    left, right, bottom, top = 6.0, 10.6, 4.65, 4.86
+    left, right, bottom, top = 7.0, 11.6, 5.55, 5.76
     ax.imshow(
         np.linspace(-colour_limit, colour_limit, 256)[None, :],
         extent=(left, right, bottom, top),
@@ -217,7 +250,7 @@ def draw_map(summary, condition, width_max, colour_limit):
     )
     ax.text(
         (left + right) / 2,
-        5.55,
+        6.55,
         "Colour + labels: paired V3 / V1 activity",
         ha="center",
         fontsize=FONT["tick"],
@@ -226,11 +259,11 @@ def draw_map(summary, condition, width_max, colour_limit):
         x = left + (value + colour_limit) / (2 * colour_limit) * (right - left)
         ax.plot([x, x], [bottom, bottom - 0.06], color="#637581", lw=0.5)
         ax.text(x, bottom - 0.18, f"{2**value:g}×", ha="center", va="top", fontsize=FONT["tick"])
-    ax.text(left, 4.10, "Lower in V3", ha="left", fontsize=FONT["tick"], color=CMAP(0.0))
-    ax.text(right, 4.10, "Higher in V3", ha="right", fontsize=FONT["tick"], color=CMAP(1.0))
+    ax.text(left, 4.98, "Lower in V3", ha="left", fontsize=FONT["tick"], color=CMAP(0.0))
+    ax.text(right, 4.98, "Higher in V3", ha="right", fontsize=FONT["tick"], color=CMAP(1.0))
     ax.text(
-        8.2,
-        -0.55,
+        9.2,
+        -0.85,
         "Width: square root of pooled median activity",
         ha="center",
         fontsize=FONT["tick"],
@@ -238,18 +271,18 @@ def draw_map(summary, condition, width_max, colour_limit):
     )
     # Use round examples that fit within the map's width scale.
     legend_scale = 10 ** np.floor(np.log10(width_max / 30))
-    for value, x in zip(np.array([1, 10, 30]) * legend_scale, [6.5, 8, 9.5]):
+    for value, x in zip(np.array([1, 10, 30]) * legend_scale, [7.5, 9, 10.5]):
         ribbon(
             ax,
             x,
-            -0.99,
+            -1.29,
             x + 0.6,
-            -0.99,
+            -1.29,
             MAX_WIDTH * np.sqrt(value / width_max),
             "#637581",
         )
-        ax.text(x + 0.3, -1.35, f"{value:g}", ha="center", fontsize=FONT["tick"], color="#637581")
-    ax.set(xlim=(-0.2, 11), ylim=(-2.73, 5.95))
+        ax.text(x + 0.3, -1.75, f"{value:g}", ha="center", fontsize=FONT["tick"], color="#637581")
+    ax.set(xlim=(-.85, 12), ylim=(-3.45, 6.95))
     ax.axis("off")
     fig.suptitle(
         f"Variant differences along signalling routes  |  {TITLES[condition]}",
@@ -259,7 +292,7 @@ def draw_map(summary, condition, width_max, colour_limit):
         weight="bold",
         color="#263B49",
     )
-    fig.subplots_adjust(left=0.025, right=0.995, top=0.91, bottom=0.06)
+    fig.subplots_adjust(left=0.025, right=0.995, top=0.91, bottom=0.11)
     add_panel_label(fig, "A" if condition == "untreated" else "B")
     return fig
 
