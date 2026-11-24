@@ -42,7 +42,10 @@ python run_pipeline.py --model mass_action --run-id mass_action_analysis
 
 Outputs are saved under `results/runs/<run_id>/`, with numerical CSV files in
 `<model>/analysis/tables/` and PNG, PDF and SVG figures in
-`<model>/analysis/figures/`. 
+`<model>/analysis/figures/`. With the supplied fits, each model writes the
+same 29 numbered panels, using its own simulations. In the paper, the
+mass-action files numbered **S1A–B** correspond to **S9A–B**, and the
+mass-action files numbered **5A–C** correspond to **S10A–C**.
 Without `--run-id`, a new directory is named using Japan time. Reusing an explicit
 run ID can overwrite analysis outputs; choose a new name to retain earlier results.
 
@@ -56,6 +59,15 @@ Relative data and results paths are resolved from the configuration file's direc
 Use `--stage prediction` or `--stage sensitivity` for the corresponding numerical
 outputs without figures. Run `python run_pipeline.py --help` for all options.
 
+ERK/AKT pathway comparisons cover target-pair preference, single-target and
+second-target effects, and signal ratios after variant-setting substitutions.
+They use the 42 accepted Hill fits or the 43 accepted mass-action fits and are
+included in `all` and `prediction`. To calculate only these numerical tables:
+
+```bash
+python run_pipeline.py --model hill --stage pathway --run-id pathway
+```
+
 ## Redraw figures
 
 ```bash
@@ -67,11 +79,33 @@ This overwrites its figures using saved tables and the original fit archives;
 only baseline time courses are recalculated. Add `--model hill` or
 `--model mass_action` to redraw one model.
 
+If an older run has the prediction and sensitivity tables but lacks the
+mass-action pathway tables for Figures 4B, 7A and 7B, run
+`python run_pipeline.py --model mass_action --stage pathway --run-id existing_run`
+before redrawing it.
+
+For the pathway-only run above, use the same stage:
+
+```bash
+python run_pipeline.py --model hill --stage plots --run-id pathway
+```
+
+This redraws the Hill pathway-comparison figures without ODE solves.
+Their methods and table definitions are in [analysis/README.md](analysis/README.md).
+
 Use this for styling changes while keeping the analysis settings unchanged.
 Changes to models, parameters or numerical settings require a new analysis run.
-Saved tables for all three pair-inhibition strengths and sensitivity are required;
-older runs missing these tables need a full analysis first. This stage requires
-`--run-id` and cannot be combined with `--estimate`.
+Full analysis runs require saved tables for all three pair-inhibition strengths
+and sensitivity; older runs missing these tables need a full analysis first.
+Pathway-only runs require their four numerical tables and fitted-parameter
+table. This stage requires `--run-id` and cannot be combined with `--estimate`.
+
+Figure 4 pairs the protein integrals (A) with the variant-substitution signal
+ratios (B). Figure 5 combines 10%, 50%, and 80% per-target inhibition for
+each model. Panels A and B compare the two
+backgrounds without HRG. Panel C shows the top pairs without background ALK
+inhibition or HRG. See the [manuscript figure index](analysis/README.md)
+for the full numbering and the corresponding figure directories.
 
 ## Re-estimate parameters
 

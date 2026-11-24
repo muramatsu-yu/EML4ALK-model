@@ -12,8 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Sequence
 
-from .plotting import _save
-from .publication_style import FONT, FULL_WIDTH, VARIANT_DIFFERENCE_CMAP, add_panel_label, figure_size
+from .plotting import _save_numbered_figure
+from .publication_style import FONT, FULL_WIDTH, VARIANT_DIFFERENCE_CMAP, figure_size
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import Normalize
@@ -24,9 +24,9 @@ import pandas as pd
 
 
 TITLES = {"untreated": "Untreated", "alk_inhibition_80": "80% virtual ALK inhibition"}
-FIGURE_NAMES = {
-    "untreated": "Figure3A_reaction_activity_untreated",
-    "alk_inhibition_80": "Figure3B_reaction_activity_alk_inhibition_80",
+FIGURE_NUMBERS = {
+    "untreated": "Figure3A",
+    "alk_inhibition_80": "Figure3B",
 }
 MAX_WIDTH = 0.34
 # Higher V3 activity is blue; the rank-difference heatmap keeps its direction.
@@ -293,7 +293,6 @@ def draw_map(summary, condition, width_max, colour_limit):
         color="#263B49",
     )
     fig.subplots_adjust(left=0.025, right=0.995, top=0.91, bottom=0.11)
-    add_panel_label(fig, "A" if condition == "untreated" else "B")
     return fig
 
 
@@ -302,6 +301,7 @@ def plot_reaction_activity_maps(
     summary: pd.DataFrame,
     output_dir: Path,
     *,
+    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -320,7 +320,8 @@ def plot_reaction_activity_maps(
     width_max = float(selected.pooled_median_activity.max())
     colour_limit = max(2.0, float(np.ceil(selected.log2_median_paired_ratio.abs().max())))
     paths = []
-    for condition, filename in FIGURE_NAMES.items():
+    for condition, number in FIGURE_NUMBERS.items():
         fig = draw_map(selected, condition, width_max, colour_limit)
-        paths.extend(_save(fig, Path(output_dir) / filename, formats, dpi))
+        paths.extend(_save_numbered_figure(fig, output_dir, f"reaction_activity_{condition}",
+                                           formats, dpi, number=number))
     return paths
