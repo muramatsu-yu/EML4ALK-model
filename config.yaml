@@ -18,12 +18,6 @@
       "dynamics_tolerance": 0.000001
     }
   },
-  "data_preprocessing": {
-    "fit_function": "three_parameter_logistic",
-    "fit_objective": "mean_absolute_error_across_replicates",
-    "normalize_fitted_maximum_to_percent": 100.0,
-    "exclude_zero_concentration_from_estimation": true
-  },
   "estimation": {
     "seed_start": 1,
     "seed_end": 50,
@@ -57,15 +51,12 @@
     "rank_method": "average",
     "scenarios": [
       {"name": "baseline", "with_hrg": false, "alk_inhibition": 0.0},
-      {"name": "alk80", "with_hrg": false, "alk_inhibition": 0.8},
-      {"name": "hrg", "with_hrg": true, "alk_inhibition": 0.0},
-      {"name": "hrg_alk80", "with_hrg": true, "alk_inhibition": 0.8}
+      {"name": "alk80", "with_hrg": false, "alk_inhibition": 0.8}
     ]
   },
   "sensitivity": {
     "relative_step": 0.01,
-    "difference_scheme": "central",
-    "condition": "baseline"
+    "difference_scheme": "central"
   },
   "plotting": {
     "formats": ["png", "pdf", "svg"],

@@ -5,18 +5,15 @@ from typing import Sequence
 
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from matplotlib.ticker import FixedLocator, NullFormatter, ScalarFormatter
+from matplotlib.ticker import NullFormatter
 import numpy as np
 import pandas as pd
 
-from .pathway_analysis import ALL_SETTINGS_MASK, REFERENCE_FIT_COUNTS, SUBSTITUTIONS
-from .plotting import _save_numbered_figure
-from .publication_style import FONT, FULL_WIDTH, PATHWAY_COLORS, RC, TARGET_COLORS, figure_size
-
-
-def _check_values(values: pd.DataFrame, shape: tuple[int, int], name: str) -> None:
-    if values.shape != shape or not np.isfinite(values.to_numpy(dtype=float)).all():
-        raise ValueError(f"{name} must contain complete, finite values with shape {shape}.")
+from .pathway_analysis import ALL_SETTINGS, GAIN_STRENGTHS, STRENGTHS
+from .plotting import _save
+from .publication_style import (
+    FONT, FULL_WIDTH, PATHWAY_COLORS, RC, TARGET_COLORS, add_panel_label, figure_size,
+)
 
 
 def _black_frame(axis: plt.Axes) -> None:
@@ -34,52 +31,43 @@ def _plot_pair_preference(
         gridspec_kw={"height_ratios": [2.2, 1]},
     )
     figure.subplots_adjust(left=.14, right=.98, top=.91, bottom=.13, wspace=.12, hspace=.20)
-    # Seed 7 was accepted for Hill. Use adjacent accepted seed 6 for mass action.
     first_example = "fit_seed007" if model_name == "hill" else "fit_seed006"
     examples = {first_example: "#2674ac", "fit_seed016": "#cf6a25", "fit_seed014": "#875c9b"}
     for column, variant in enumerate(("V1", "V3")):
         values = data[data.variant == variant].pivot(
             index="inhibition_strength", columns="fit_id", values="score_min"
         ).sort_index()
-        _check_values(values, (19, REFERENCE_FIT_COUNTS[model_name]), f"Preference curves for {variant}")
-        if not np.array_equal(np.rint(100 * values.index), np.arange(5, 100, 5)):
-            raise ValueError("Preference curves require inhibition levels of 5–95% in 5% steps.")
-        if not set(examples).issubset(values.columns):
-            raise ValueError("Preference curves are missing the three illustrative fits.")
+        if not np.array_equal(values.index, STRENGTHS) or not np.isfinite(values).all().all():
+            raise ValueError(f"Incomplete pathway preference curves for {variant}.")
         percent = 100 * values.index
         upper, lower = panels[:, column]
-        upper.plot(percent, values.drop(columns=list(examples)), color="#77838b", alpha=.78, lw=.55)
+        upper.plot(percent, values.drop(columns=list(examples), errors="ignore"), color="#77838b", alpha=.78, lw=.55)
         for fit_id, color in examples.items():
-            upper.plot(percent, values[fit_id], color=color, lw=1.3, zorder=3)
+            if fit_id in values:
+                upper.plot(percent, values[fit_id], color=color, lw=1.3, zorder=3)
         upper.axhline(0, color="black", linestyle="--", lw=.65)
         upper.set_title(variant, weight="bold")
-        if model_name == "hill":
-            upper.set_ylim(-320, 250)
         lower.plot(percent, 100 * values.gt(0).mean(axis=1), ".-", color="#303a44", lw=.9, ms=3)
         lower.set(ylim=(-4, 104), yticks=[0, 50, 100], xticks=[5, 25, 50, 75, 95], xlim=(3, 97))
         lower.set_xlabel("Inhibition of each target (%)")
         for axis in (upper, lower):
             _black_frame(axis)
+    if model_name == "hill" and data["score_min"].between(-320, 250).all():
+        panels[0, 0].set_ylim(-320, 250)
     panels[0, 0].set_ylabel("Difference in predicted viability (pp)\nbest EA − best EE")
     panels[1, 0].set_ylabel("Fits favoring EE (%)")
-    _save_numbered_figure(figure, figures_dir, "pair_preference", formats, 350, number="Figure7A")
+    add_panel_label(figure, "A")
+    _save(figure, figures_dir / "Figure7A_pair_preference", formats, 350)
 
 
-def _plot_target_effects(
-    data: pd.DataFrame, summary: pd.DataFrame, figures_dir: Path, formats: Sequence[str], model_name: str,
-) -> None:
-    if data.duplicated(["fit_id", "variant", "inhibition_strength"]).any():
-        raise ValueError("Target-effect tables contain duplicate fit/variant/strength rows.")
+def _plot_target_effects(summary: pd.DataFrame, figures_dir: Path, formats: Sequence[str]) -> None:
     ref = summary.set_index(["variant", "stage", "branch", "strength_percent"])
     if not ref.index.is_unique:
         raise ValueError("Target-effect summary contains duplicate conditions.")
-    lower, upper = 0, 80
-    if model_name == "mass_action":
-        lower = min(lower, 20 * np.floor(ref["q25"].min() / 20))
-        upper = max(upper, 20 * np.ceil(ref["q75"].max() / 20))
     pathways = {"erk": "MAPK/ERK", "akt": "PI3K/AKT"}
     figure, axes = plt.subplots(2, 2, sharex=True, sharey=True, figsize=figure_size(FULL_WIDTH, 102))
     figure.subplots_adjust(left=.137, right=.981, top=.915, bottom=.132, wspace=.12, hspace=.21)
+    strengths = [round(100 * value) for value in GAIN_STRENGTHS]
     handles = [
         Line2D([], [], color=PATHWAY_COLORS[path], label=f"{path} target", lw=1.1, marker="o", ms=3.2)
         for path in pathways.values()
@@ -91,23 +79,13 @@ def _plot_target_effects(
             if row == 0:
                 axis.set_title(variant, fontsize=FONT["variant"], weight="bold", pad=5)
             for branch, pathway in pathways.items():
-                values = data[data.variant == variant].pivot(
-                    index="fit_id", columns="inhibition_strength", values=f"{stage}_{branch}_loss"
-                ).sort_index(axis=1) * 100
-                _check_values(values, (REFERENCE_FIT_COUNTS[model_name], 3), f"{variant} {stage} {branch} effects")
-                strength = np.rint(values.columns.to_numpy() * 100).astype(int)
-                if not np.array_equal(strength, [10, 50, 80]):
-                    raise ValueError("Target-effect figures require inhibition levels of 10%, 50% and 80%.")
-                band = values.quantile([.25, .5, .75]).to_numpy()
-                stored = ref.loc[
-                    [(variant, stage, branch, int(level)) for level in strength], ["q25", "median", "q75"]
-                ]
-                if not np.allclose(band, stored.to_numpy().T, rtol=0, atol=1e-11):
-                    raise ValueError("Target-effect summary does not match the individual-fit values.")
+                band = ref.loc[
+                    [(variant, stage, branch, level) for level in strengths], ["q25", "median", "q75"]
+                ].to_numpy().T
                 color = PATHWAY_COLORS[pathway]
-                axis.fill_between(strength, band[0], band[2], lw=0, color=color, alpha=.16)
-                axis.plot(strength, band[1], color=color, lw=1.1, ls="-", marker="o", ms=3.2)
-            axis.set(xlim=(5, 85), ylim=(lower, upper), xticks=[10, 50, 80], yticks=np.arange(lower, upper + 1, 20))
+                axis.fill_between(strengths, band[0], band[2], lw=0, color=color, alpha=.16)
+                axis.plot(strengths, band[1], color=color, lw=1.1, ls="-", marker="o", ms=3.2)
+            axis.set(xlim=(5, 85), xticks=strengths)
             _black_frame(axis)
             axis.grid(axis="y", linewidth=.35, color=".89")
             axis.set_axisbelow(True)
@@ -117,30 +95,27 @@ def _plot_target_effects(
             ["Single-target effect", "Additional effect of a second target"][row],
             ha="center", va="center", rotation=90, fontsize=FONT["heading"],
         )
+    if ref["q25"].min() >= 0 and ref["q75"].max() <= 80:
+        axes[0, 0].set(ylim=(0, 80), yticks=range(0, 81, 20))
     figure.text(
         .034, .47, "Weighted signal reduction (% of untreated signal)",
         ha="center", va="center", rotation=90, fontsize=FONT["label"],
     )
     for axis in axes[1]:
         axis.set_xlabel("Inhibition of each target (%)")
-    _save_numbered_figure(figure, figures_dir, "target_effects", formats, 360, number="Figure7B")
+    add_panel_label(figure, "B")
+    _save(figure, figures_dir / "Figure7B_target_effects", formats, 360)
 
 
 def _plot_variant_signal_ratios(
     data: pd.DataFrame, figures_dir: Path, formats: Sequence[str], model_name: str,
 ) -> None:
-    masks = (1, 2, ALL_SETTINGS_MASK[model_name])
+    masks = (1, 2, ALL_SETTINGS[model_name][0])
     ratios = data.pivot(index="fit_id", columns="mask", values="effective_weight_ratio")
     if set(ratios.columns) != {0, *masks}:
         raise ValueError(f"Unexpected variant-substitution masks for {model_name}.")
-    if "switches" in data:
-        switches = {mask: "+".join(name for i, name in enumerate(SUBSTITUTIONS) if mask & (1 << i)) or "none"
-                    for mask in (0, *masks)}
-        if not data["mask"].map(switches).equals(data["switches"]):
-            raise ValueError(f"Substitution names disagree with masks for {model_name}.")
-    _check_values(ratios, (REFERENCE_FIT_COUNTS[model_name], 4), "Untreated variant-substitution ratios")
-    if not ratios.gt(0).all().all():
-        raise ValueError("Untreated variant-substitution ratios must be positive for the logarithmic axis.")
+    if not np.isfinite(ratios).all().all() or not ratios.gt(0).all().all():
+        raise ValueError("Untreated variant-substitution ratios must be finite and positive.")
     limits = (ratios.min().min() * .84, ratios.max().max() * 1.20)
     figure, axes = plt.subplots(1, 3, figsize=figure_size(FULL_WIDTH, 57), sharey=True)
     figure.subplots_adjust(left=.114, right=.984, top=.85, bottom=.14, wspace=.16)
@@ -161,44 +136,31 @@ def _plot_variant_signal_ratios(
         if model_name == "mass_action":
             tick_values = [.02, *tick_values, 5]
         ticks = [value for value in tick_values if limits[0] < value < limits[1]]
-        axis.yaxis.set_major_locator(FixedLocator(ticks))
-        axis.yaxis.set_major_formatter(ScalarFormatter())
-        axis.set_yticklabels([f"{value:g}" for value in ticks])
+        if not ticks:
+            ticks = np.geomspace(*limits, num=3)
+        axis.set_yticks(ticks, [f"{value:.3g}" for value in ticks])
         axis.yaxis.set_minor_formatter(NullFormatter())
         axis.set_xticks([0, 1], ["Original V3", "After substitution"])
         axis.set_title(title)
     axes[0].set_ylabel("Weighted pAKT-to-pERK ratio")
-    _save_numbered_figure(figure, figures_dir, "variant_signal_ratios", formats, 350, number="Figure4B")
+    add_panel_label(figure, "B")
+    _save(figure, figures_dir / "Figure4B_variant_signal_ratios", formats, 350)
 
 
 def plot_pathway_figures(
-    tables_dir: Path, figures_dir: Path, *, model_name: str = "hill", formats: Sequence[str] = ("png", "pdf", "svg"),
+    tables: dict[str, pd.DataFrame], figures_dir: Path, *, model_name: str, formats: Sequence[str],
 ) -> None:
-    """Draw pathway comparisons for the specified model's reference fits."""
-    if model_name not in REFERENCE_FIT_COUNTS:
-        raise ValueError(f"Unsupported model for pathway figures: {model_name!r}.")
-    names = ("pair_preference", "target_effects", "target_effects_summary", "variant_signal_ratios")
-    paths = {name: tables_dir / f"{name}.csv" for name in names}
-    missing = [str(path) for path in paths.values() if not path.is_file()]
-    if missing:
-        raise FileNotFoundError("Missing pathway-comparison tables: " + ", ".join(missing))
-    tables = {name: pd.read_csv(path) for name, path in paths.items()}
-    required_columns = {
-        "pair_preference": {"fit_id", "variant", "inhibition_strength", "score_min"},
-        "target_effects": {"fit_id", "variant", "inhibition_strength", "single_erk_loss", "single_akt_loss",
-                  "additional_erk_loss", "additional_akt_loss"},
-        "target_effects_summary": {"variant", "stage", "branch", "strength_percent", "q25", "median", "q75"},
-        "variant_signal_ratios": {"fit_id", "mask", "effective_weight_ratio"},
-    }
-    for name, required in required_columns.items():
-        missing_columns = required - set(tables[name].columns)
-        if missing_columns:
-            raise ValueError(f"{paths[name].name} is missing columns: {sorted(missing_columns)}")
-    fit_ids = set(tables["pair_preference"]["fit_id"])
-    if (len(fit_ids) != REFERENCE_FIT_COUNTS[model_name]
-            or any(set(tables[name]["fit_id"]) != fit_ids for name in ("target_effects", "variant_signal_ratios"))):
-        raise ValueError(f"Pathway tables must contain the same {REFERENCE_FIT_COUNTS[model_name]} {model_name} fits.")
-    plt.rcParams.update(RC)
-    _plot_pair_preference(tables["pair_preference"], figures_dir, formats, model_name)
-    _plot_target_effects(tables["target_effects"], tables["target_effects_summary"], figures_dir, formats, model_name)
+    """Draw the three pathway panels from the prediction tables."""
+    fit_ids = set(tables["parameters"]["fit_id"])
+    preference = tables["pair_preference"]
+    for variant in ("V1", "V3"):
+        if set(preference.loc[preference["variant"] == variant, "fit_id"]) != fit_ids:
+            raise ValueError(f"Pathway preference curves do not match the fitted parameters for {variant}.")
+    if set(tables["variant_signal_ratios"]["fit_id"]) != fit_ids:
+        raise ValueError("Variant signal ratios do not match the fitted parameters.")
+    summary = tables["target_effects_summary"]
+    if not summary["n"].eq(len(fit_ids)).all() or not np.isfinite(summary[["q25", "median", "q75"]]).all().all():
+        raise ValueError("Target-effect summaries must include all fits and have finite quartiles.")
+    _plot_pair_preference(preference, figures_dir, formats, model_name)
+    _plot_target_effects(summary, figures_dir, formats)
     _plot_variant_signal_ratios(tables["variant_signal_ratios"], figures_dir, formats, model_name)

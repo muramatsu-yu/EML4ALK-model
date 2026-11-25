@@ -43,11 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stage",
-        choices=("all", "prediction", "sensitivity", "pathway", "plots"),
+        choices=("all", "prediction", "sensitivity", "plots"),
         default="all",
-        help=("limit downstream work; pathway calculates ERK/AKT pair preference, "
-              "target effects, and variant signal ratios from supplied fits; "
-              "plots redraws saved tables and requires --run-id"),
+        help="limit downstream work; plots redraws saved tables and requires --run-id",
     )
     parser.add_argument(
         "--config",

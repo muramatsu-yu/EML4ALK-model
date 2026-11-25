@@ -29,6 +29,13 @@ TARGET_EFFECTS: dict[str, TargetEffect] = {
 }
 
 
+PATHWAY_TARGETS = {
+    "RTK (ALK/ERBB)": ("pALK", "pErbB1", "pErbB2_3"),
+    "PI3K/AKT": ("aPI3K", "PIP3", "pAKT"),
+    "MAPK/ERK": ("pShc_GS", "Ras_GTP", "aRaf", "pMEK", "pERK"),
+}
+
+
 @dataclass(frozen=True)
 class PredictionScenario:
     """Background stimulus and ALK inhibition applied before a target pair."""

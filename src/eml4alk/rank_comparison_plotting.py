@@ -12,9 +12,9 @@ import pandas as pd
 
 from .drug_prediction import target_pairs
 from .perturbations import PredictionScenario, TARGET_EFFECTS
-from .plotting import _rank_matrix, _save_numbered_figure
+from .plotting import _rank_matrix, _save
 from .publication_style import (
-    FONT, FULL_WIDTH, MM, VARIANT_DIFFERENCE_CMAP, add_colorbar_end_labels,
+    FONT, FULL_WIDTH, MM, VARIANT_DIFFERENCE_CMAP, add_colorbar_end_labels, add_panel_label,
     add_pathway_legend, color_target_labels, figure_size,
 )
 
@@ -83,18 +83,20 @@ def _heatmap(
     return image
 
 
-def _comparison_grid(nrows: int, nstrengths: int):
-    """Share tick labels within an ALK background to fit six square matrices."""
-    width = FULL_WIDTH
+def _comparison_grid(nrows: int, nstrengths: int, nbackgrounds: int):
+    """Leave space between ALK backgrounds and share tick labels within each."""
+    width = FULL_WIDTH * max(1, nbackgrounds / 2)
     left, right, gap, block_gap = 17., 13.5, 1.4, 11.5
     bottom, top, row_gap = 16.5, 17., 2.
-    side = (width - left - right - block_gap - 2 * (nstrengths - 1) * gap) / (2 * nstrengths)
+    ncols = nbackgrounds * nstrengths
+    gaps = (nbackgrounds - 1) * block_gap + nbackgrounds * (nstrengths - 1) * gap
+    side = (width - left - right - gaps) / ncols
     grid_height = nrows * side + (nrows - 1) * row_gap
     height = bottom + grid_height + top
     fig = plt.figure(figsize=figure_size(width, height))
-    axes = np.empty((nrows, 2 * nstrengths), dtype=object)
+    axes = np.empty((nrows, ncols), dtype=object)
     for row, col in np.ndindex(axes.shape):
-        xpos = left + col * (side + gap) + (block_gap - gap if col >= nstrengths else 0)
+        xpos = left + col * (side + gap) + (col // nstrengths) * (block_gap - gap)
         ypos = bottom + (nrows - 1 - row) * (side + row_gap)
         axes[row, col] = fig.add_axes([xpos / width, ypos / height, side / width, side / height])
     colorbar_ax = fig.add_axes([(width - right + 2) / width, bottom / height,
@@ -135,17 +137,17 @@ def _headings(fig, axes, strengths, backgrounds):
 
 def plot_rank_comparisons(
     summaries: dict[float, pd.DataFrame], output_dir: Path, *,
-    scenarios: Sequence[PredictionScenario], model_name: str = "hill",
+    scenarios: Sequence[PredictionScenario],
     formats: Sequence[str] = ("png", "pdf", "svg"), dpi: int = 300,
 ) -> list[Path]:
-    """Compare no-HRG backgrounds across three strengths in Figure 5A/B for each model."""
+    """Compare mean ranks and V3–V1 rank differences across no-HRG backgrounds."""
     backgrounds = sorted((item for item in scenarios if not item.with_hrg),
                          key=lambda item: item.alk_inhibition)
-    if len(backgrounds) != 2 or backgrounds[0].alk_inhibition != 0 or backgrounds[1].alk_inhibition <= 0:
-        raise ValueError("Rank comparisons require no-HRG backgrounds with and without ALK inhibition.")
+    if not backgrounds:
+        return []
     strengths = sorted(summaries)
-    if len(strengths) != 3:
-        raise ValueError("Rank comparisons require three distinct target-pair inhibition levels.")
+    if not strengths:
+        raise ValueError("Rank comparisons require target-pair inhibition levels.")
     matrices = {strength: _comparison_matrices(summaries[strength], backgrounds) for strength in strengths}
     pairs = len(TARGET_EFFECTS) * (len(TARGET_EFFECTS) - 1) // 2
     differences = {(strength, bg.name): matrices[strength]["V3", bg.name] - matrices[strength]["V1", bg.name]
@@ -159,7 +161,7 @@ def plot_rank_comparisons(
     ):
         cmap = plt.get_cmap(palette).copy()
         cmap.set_bad("#e2e2e2")
-        fig, axes, cax = _comparison_grid(nrows, len(strengths))
+        fig, axes, cax = _comparison_grid(nrows, len(strengths), len(backgrounds))
         for row, col in np.ndindex(axes.shape):
             bg = backgrounds[col // len(strengths)]
             strength = strengths[col % len(strengths)]
@@ -180,5 +182,6 @@ def plot_rank_comparisons(
             add_colorbar_end_labels(colorbar, top="V1", bottom="V3")
         fig.suptitle(title, y=1 - 1.5 * MM / fig.get_figheight(), fontsize=FONT["title"])
         add_pathway_legend(fig, y=5 * MM / fig.get_figheight())
-        paths.extend(_save_numbered_figure(fig, output_dir, stem, formats, dpi, number=f"Figure5{panel}"))
+        add_panel_label(fig, panel)
+        paths.extend(_save(fig, output_dir / f"Figure5{panel}_{stem}", formats, dpi))
     return paths

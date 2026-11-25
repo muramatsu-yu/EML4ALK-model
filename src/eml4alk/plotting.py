@@ -46,16 +46,6 @@ def _save(fig: plt.Figure, output_stem: Path, formats: Sequence[str], dpi: int) 
     return paths
 
 
-def _save_numbered_figure(
-    fig: plt.Figure, output_dir: Path, description: str,
-    formats: Sequence[str], dpi: int, *, number: str,
-) -> list[Path]:
-    """Use the same numbered filename and panel label in each model's directory."""
-    if number[-1] in "ABCD":
-        add_panel_label(fig, number[-1])
-    return _save(fig, Path(output_dir) / f"{number}_{description}", formats, dpi)
-
-
 # Display names only: CSV identifiers and condition selection stay unchanged.
 DRUG_LABELS = {
     "AKTVIII": ("AKTi", "AKT VIII"),
@@ -63,7 +53,7 @@ DRUG_LABELS = {
     "LOR": ("ALKi", "lorlatinib"),
     "MEKi": ("MEKi", "U0126"),
     "SAP": ("ErbB2/3i", "sapitinib"),
-    "HRG": ("HRG", "heregulin"),
+    "HRG": ("HRG", None),
 }
 
 
@@ -91,7 +81,6 @@ def plot_dose_responses(
     predictions: pd.DataFrame,
     output_dir: Path,
     *,
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -157,10 +146,9 @@ def plot_dose_responses(
         fig.text(.5, 1 - 5.0 / height, f"EML4::ALK {variant}",
                  ha="center", va="center", fontsize=FONT["title"], fontweight="bold")
         _panel_legend(axes[0, 0], loc="lower left")
-        paths.extend(_save_numbered_figure(
-            fig, output_dir, f"dose_response_{variant}", formats, dpi,
-            number=f"FigureS1{letters[variant]}",
-        ))
+        letter = letters[variant]
+        add_panel_label(fig, letter)
+        paths.extend(_save(fig, output_dir / f"FigureS1{letter}_dose_response_{variant}", formats, dpi))
     return paths
 
 
@@ -285,8 +273,8 @@ def _manuscript_dose_figure(
         fig.text((box.x0 + box.x1) / 2, top + 2.0 / height, heading,
                  ha="center", va="bottom", fontsize=FONT["heading"], fontweight="bold")
     if block == "B":
-        for first, last, label in ((0, 1, f"w/o {drug_display_name('HRG')}"),
-                                   (2, 3, f"with {drug_display_name('HRG')}")):
+        for first, last, label in ((0, 1, f"w/o {drug_display_name('HRG', full=True)}"),
+                                   (2, 3, f"with {drug_display_name('HRG', full=True)}")):
             left = axes[0, first].get_position().x0
             right = axes[0, last].get_position().x1
             line_y = top + 6.4 / height
@@ -297,6 +285,7 @@ def _manuscript_dose_figure(
     _panel_legend(axes[0, 0], loc="lower left")
 
     _variant_row_labels(fig, axes, ("V1", "V3"))
+    add_panel_label(fig, block)
     return fig
 
 
@@ -320,14 +309,12 @@ def plot_manuscript_dose_responses(
     predictions: pd.DataFrame,
     output_dir: Path,
     *,
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
     """Figure 2B: AKTVIII conditions with shared axes and drug/HRG headings."""
     fig = _manuscript_dose_figure(processed, predictions, "B")
-    return _save_numbered_figure(fig, output_dir, "dose_response_AKTVIII",
-                                 formats, dpi, number="Figure2B")
+    return _save(fig, output_dir / "Figure2B_dose_response_AKTVIII", formats, dpi)
 
 
 def plot_manuscript_single_agents(
@@ -335,28 +322,25 @@ def plot_manuscript_single_agents(
     predictions: pd.DataFrame,
     output_dir: Path,
     *,
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
     """Figure 2A: ERL/SAP/LOR/MEKi with shared axes and drug headings."""
     fig = _manuscript_dose_figure(processed, predictions, "A")
-    return _save_numbered_figure(fig, output_dir, "dose_response_single_agents",
-                                 formats, dpi, number="Figure2A")
+    return _save(fig, output_dir / "Figure2A_dose_response_single_agents", formats, dpi)
 
 
 def plot_time_courses(
     time_courses: TimeCourses,
     output_dir: Path,
     *,
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
     """Figure S3: baseline pALK, pERK, and pAKT courses and their mean."""
 
     if not time_courses.fit_ids:
-        raise ValueError("Baseline time courses are required for the time-course plot.")
+        raise ValueError("Figure S3 requires baseline time courses.")
     variants, species = time_courses.variants, time_courses.species
     time_minutes = time_courses.time_seconds / 60.0
     fit_order = np.argsort(time_courses.fit_ids)
@@ -383,7 +367,7 @@ def plot_time_courses(
             ax.grid(True, alpha=0.3)
     fig.suptitle("Signal time courses", y=1 - 2 / height)
     _variant_row_labels(fig, axes, variants)
-    return _save_numbered_figure(fig, output_dir, "time_courses", formats, dpi, number="FigureS3")
+    return _save(fig, output_dir / "FigureS3_time_courses", formats, dpi)
 
 
 def _readable_parameter_log_ticks(ax: plt.Axes) -> None:
@@ -464,7 +448,6 @@ def plot_parameter_distributions(
     parameter_table: pd.DataFrame,
     output_dir: Path,
     *,
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -479,14 +462,6 @@ def plot_parameter_distributions(
     missing = required - set(parameter_table.columns)
     if missing:
         raise ValueError(f"Parameter table is missing columns: {sorted(missing)}")
-    numbers = {
-        "model_parameter": "FigureS2A",
-        "initial_concentration": "FigureS2B",
-        "inhibition_constant": "FigureS2C",
-        "viability_parameter": "FigureS2D",
-    }
-    if unknown := set(parameter_table["parameter_type"]) - numbers.keys():
-        raise ValueError(f"Unknown parameter distribution types: {unknown}")
     paths: list[Path] = []
     for parameter_type in parameter_table["parameter_type"].drop_duplicates():
         subset = parameter_table.loc[parameter_table["parameter_type"] == parameter_type]
@@ -509,10 +484,15 @@ def plot_parameter_distributions(
                                readable_log_ticks=parameter_type == "inhibition_constant")
             ax.set_title(title)
             fig.tight_layout()
-        paths.extend(_save_numbered_figure(
-            fig, output_dir, f"parameter_distribution_{parameter_type}",
-            formats, dpi, number=numbers[parameter_type],
-        ))
+        prefix = {
+            "model_parameter": "FigureS2A_",
+            "initial_concentration": "FigureS2B_",
+            "inhibition_constant": "FigureS2C_",
+            "viability_parameter": "FigureS2D_",
+        }.get(parameter_type, "")
+        if prefix:
+            add_panel_label(fig, prefix[-2])
+        paths.extend(_save(fig, output_dir / f"{prefix}parameter_distribution_{parameter_type}", formats, dpi))
     return paths
 
 
@@ -531,17 +511,17 @@ def _rank_matrix(summary: pd.DataFrame, targets: Sequence[str], value_column: st
 def plot_rank_summaries(
     summaries: dict[float, pd.DataFrame], output_dir: Path, *,
     ranked_predictions: dict[float, pd.DataFrame], top_n: int = 10,
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"), dpi: int = 300,
 ) -> list[Path]:
     """Select baseline top pairs separately by strength and variant for Fig 5C."""
     strengths = sorted(summaries)
-    if len(strengths) != 3 or set(strengths) != set(ranked_predictions):
-        raise ValueError("The top-pair comparison requires three matching strength-specific rank tables.")
+    if not strengths or summaries.keys() != ranked_predictions.keys():
+        raise ValueError("The top-pair comparison requires matching rank tables for each inhibition level.")
     if top_n < 1:
         raise ValueError("top_n must be positive.")
     width, height = max(FULL_WIDTH, 15 + 15.5 * top_n), 125.
-    fig, axes = plt.subplots(2, 3, figsize=figure_size(width, height), sharey=True)
+    fig, axes = plt.subplots(2, len(strengths), figsize=figure_size(width, height),
+                             sharey=True, squeeze=False)
     fig.subplots_adjust(left=17/width, right=1-2/width, bottom=29/height, top=1-13/height,
                         hspace=1.05, wspace=.15)
     visible_targets = []
@@ -559,7 +539,8 @@ def plot_rank_summaries(
             labels = top["target_a"].astype(str) + " + " + top["target_b"].astype(str)
             values = [raw.loc[(raw["target_a"] == pair.target_a) & (raw["target_b"] == pair.target_b),
                               "rank"].to_numpy(dtype=float) for pair in top.itertuples(index=False)]
-            if any(len(points) != raw["fit_id"].nunique() or not np.isfinite(points).all() for points in values):
+            n_fits = raw["fit_id"].nunique()
+            if any(len(points) != n_fits or not np.isfinite(points).all() for points in values):
                 raise ValueError(f"Incomplete ranks for top pairs: {variant}, {strength:g}.")
             positions = np.arange(len(top))
             ax.boxplot(values, positions=positions, widths=.55, showfliers=False)
@@ -584,8 +565,8 @@ def plot_rank_summaries(
     fig.text(.50, 1-2/height, "Per-target inhibition", ha="center", va="top",
              fontweight="normal", fontsize=FONT["heading"])
     add_pathway_legend(fig, y=4.5/height, targets=visible_targets)
-    return _save_numbered_figure(fig, output_dir, "top_pairs_comparison",
-                                 formats, dpi, number="Figure5C")
+    add_panel_label(fig, "C")
+    return _save(fig, output_dir / "Figure5C_top_pairs_comparison", formats, dpi)
 
 
 def plot_parameter_set_rank_heatmaps(
@@ -594,7 +575,6 @@ def plot_parameter_set_rank_heatmaps(
     *,
     pair_inhibition: float,
     figure_prefix: str = "Figure6",
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -674,10 +654,16 @@ def plot_parameter_set_rank_heatmaps(
         add_pathway_legend(fig, y=5 * MM / fig.get_figheight(), targets=pair_order)
         fig.tight_layout(rect=(0, 8 * MM / fig.get_figheight(), 1, .98))
         letter = {"V1": "A", "V3": "B"}[variant]
-        paths.extend(_save_numbered_figure(
-            fig, output_dir, f"parameter_set_ranks_{variant}_{scenario}",
-            formats, dpi, number=f"{figure_prefix}{letter}",
-        ))
+        add_panel_label(fig, letter)
+        prefix = f"{figure_prefix}{letter}_"
+        paths.extend(
+            _save(
+                fig,
+                output_dir / f"{prefix}parameter_set_ranks_{variant}_{scenario}",
+                formats,
+                dpi,
+            )
+        )
     return paths
 
 
@@ -707,7 +693,6 @@ def plot_sensitivity(
     sensitivity: pd.DataFrame,
     output_dir: Path,
     *,
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -724,11 +709,15 @@ def plot_sensitivity(
         raise ValueError(f"Sensitivity table is missing columns: {sorted(missing)}")
     variants = sorted(sensitivity["variant"].astype(str).unique())
     plot_groups = (
-        ("model_parameter", "model parameters", "Figure8A", "sensitivity_model_parameters"),
-        ("initial_concentration", "initial concentrations", "Figure8B", "sensitivity_initial_concentrations"),
+        ("model_parameter", "model parameters", "Figure8A_sensitivity_model_parameters"),
+        (
+            "initial_concentration",
+            "initial concentrations",
+            "Figure8B_sensitivity_initial_concentrations",
+        ),
     )
     paths: list[Path] = []
-    for target_type, title, number, description in plot_groups:
+    for target_type, title, filename in plot_groups:
         type_data = sensitivity.loc[sensitivity["target_type"] == target_type]
         if type_data.empty:
             continue
@@ -773,7 +762,8 @@ def plot_sensitivity(
         fig.suptitle(f"Viability sensitivity to {title}")
         add_pathway_legend(fig, y=5 * MM / fig.get_figheight())
         fig.tight_layout(rect=(0, 7 * MM / fig.get_figheight(), 1, 1))
-        paths.extend(_save_numbered_figure(fig, output_dir, description, formats, dpi, number=number))
+        add_panel_label(fig, "A" if target_type == "model_parameter" else "B")
+        paths.extend(_save(fig, output_dir / filename, formats, dpi))
     return paths
 
 
@@ -812,7 +802,6 @@ def plot_protein_integrals(
     integrals: pd.DataFrame,
     output_dir: Path,
     *,
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -864,7 +853,8 @@ def plot_protein_integrals(
         if index % 3 == 0:
             ax.set_ylabel("EML4::ALK V3 AUC")
     axes[0, 0].legend(loc="upper left", frameon=False, handlelength=1.2, borderpad=.2)
-    return _save_numbered_figure(fig, output_dir, "protein_integrals", formats, dpi, number="Figure4A")
+    add_panel_label(fig, "A")
+    return _save(fig, output_dir / "Figure4A_protein_integrals", formats, dpi)
 
 
 def plot_reaction_fluxes(
@@ -872,7 +862,6 @@ def plot_reaction_fluxes(
     pair_inhibition: float,
     reactions: Sequence[int] = (3, 6, 12, 15, 20, 23, 39, 44),
     figure_prefix: str = "FigureS6",
-    model_name: str = "hill",
     formats: Sequence[str] = ("png", "pdf", "svg"), dpi: int = 300,
 ) -> list[Path]:
     """Compare baseline variants on the shared union of top pairs."""
@@ -933,4 +922,4 @@ def plot_reaction_fluxes(
     add_pathway_legend(fig, y=5 * MM / fig.get_figheight(), targets=categories)
     fig.tight_layout(rect=(0, 8 * MM / fig.get_figheight(),
                            1, 1 - 11 * MM / fig.get_figheight()), h_pad=2.)
-    return _save_numbered_figure(fig, output_dir, "reaction_flux_change", formats, dpi, number=figure_prefix)
+    return _save(fig, output_dir / f"{figure_prefix}_reaction_flux_change", formats, dpi)

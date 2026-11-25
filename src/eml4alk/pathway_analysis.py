@@ -2,62 +2,34 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, replace
 from itertools import combinations, product
-import os
-from pathlib import Path
-from typing import Any, Sequence
+from typing import Sequence
 
 import numpy as np
 import pandas as pd
 
-from .perturbations import parameter_activity_map
+from .perturbations import PATHWAY_TARGETS
 from .results import FitResult
-from .simulation import ModelAdapter, SignalSummary, SimulationEngine
+from .simulation import SimulationEngine, simulate_target_signals
 
 
-ERK_TARGETS = ("pShc_GS", "Ras_GTP", "aRaf", "pMEK", "pERK")
-AKT_TARGETS = ("aPI3K", "PIP3", "pAKT")
+ERK_TARGETS = PATHWAY_TARGETS["MAPK/ERK"]
+AKT_TARGETS = PATHWAY_TARGETS["PI3K/AKT"]
 PAIR_GROUPS = (
     [(a, b, "EE") for a, b in combinations(ERK_TARGETS, 2)]
     + [(a, b, "EA") for a, b in product(AKT_TARGETS, ERK_TARGETS)]
 )
-STRENGTHS = tuple(float(value) for value in np.round(np.arange(.05, 1., .05), 2))
+STRENGTHS = tuple(percent / 100 for percent in range(5, 100, 5))
 GAIN_STRENGTHS = (.1, .5, .8)
-SUBSTITUTIONS = ("k20", "k23", "K_COND", "ErbB2_3_increment")
-# Bits retain their meaning across models. Mass action has no K_COND term.
-ALL_SETTINGS_MASK = {"hill": 0b1111, "mass_action": 0b1011}
-REFERENCE_FIT_COUNTS = {"hill": 42, "mass_action": 43}
-TABLE_FILENAMES = (
-    "pair_preference.csv", "target_effects.csv", "target_effects_summary.csv",
-    "variant_signal_ratios.csv",
-)
-
-
-def _signals(engine, fit, variant, targets=(), strength=0., cache=None):
-    # Preserve the literal configured activities: 1 - .8 differs from .2 by
-    # one floating-point bit, which can change the adaptive BDF integration.
-    activity = {.1: .9, .5: .5, .8: .2}.get(strength, 1. - strength)
-    parameters, readouts = parameter_activity_map(
-        engine.model, {target: activity for target in targets},
-    )
-    key = tuple(sorted(parameters.items()))
-    cache = {} if cache is None else cache
-    if key not in cache:
-        solution = engine.solve_context(
-            fit.parameters, fit.initial_values, variant=variant,
-            with_hrg=False, parameter_activities=parameters,
-        )
-        cache[key] = engine.summarize_signals(solution)
-    raw = cache[key]
-    return SignalSummary(
-        raw.akt * readouts.get(engine.model.species_index("pAKT"), 1.),
-        raw.erk * readouts.get(engine.model.species_index("pERK"), 1.),
-    )
+# Identifiers used in variant_signal_ratios.csv for the combined substitution.
+ALL_SETTINGS = {
+    "hill": (15, "k20+k23+K_COND+ErbB2_3_increment"),
+    "mass_action": (11, "k20+k23+ErbB2_3_increment"),
+}
 
 
 def _weighted_loss(fit, signal, control):
+    """Fraction of the untreated, viability-weighted pAKT and pERK signal lost."""
     total = fit.akt_coefficient * control.akt + fit.erk_coefficient * control.erk
     return (fit.akt_coefficient * (control.akt - signal.akt)
             + fit.erk_coefficient * (control.erk - signal.erk)) / total
@@ -92,42 +64,28 @@ def _target_effects(fit, variant, strength, singles, pairs):
     return row
 
 
-@dataclass
-class _SubstitutionAdapter(ModelAdapter):
-    omit_v3_erbb_increment: bool = False
-
-    def apply_variant(self, parameters, initials, variant, *, with_hrg):
-        parameters, state = super().apply_variant(
-            parameters, initials, variant, with_hrg=with_hrg,
-        )
-        if self.omit_v3_erbb_increment and variant == "V3":
-            index = self.species_index("ErbB2_3")
-            state[index] = np.asarray(initials, float)[index]
-        return parameters, state
-
-
-def _variant_signal_ratios(fit, config):
-    model = ModelAdapter.load(fit.model)
-    rows = []
-    for mask in (0, 1, 2, ALL_SETTINGS_MASK[fit.model]):
+def _variant_signal_ratios(engine, fit, controls):
+    # Replacing all variant settings gives the same equations and initial
+    # concentrations as untreated V1, including the V1 level of ErbB2_3.
+    settings = [(0, "none", controls["V3"])]
+    for mask, name in ((1, "k20"), (2, "k23")):
         parameters = fit.parameters.copy()
-        for index, factor in enumerate(SUBSTITUTIONS[:3]):
-            if mask & (1 << index):
-                parameters[fit.parameter_names.index(factor + "_V3")] = parameters[
-                    fit.parameter_names.index(factor + "_V1")
-                ]
-        substituted = replace(fit, parameters=parameters)
-        adapter = _SubstitutionAdapter(model.name, model.module, model.equation, bool(mask & 8))
-        engine = SimulationEngine.from_config(adapter, config, profile="viability")
-        control = _signals(engine, substituted, "V3")
+        parameters[engine.model.parameter_index(name + "_V3")] = parameters[
+            engine.model.parameter_index(name + "_V1")
+        ]
+        solution = engine.solve_context(parameters, fit.initial_values, variant="V3", with_hrg=False)
+        settings.append((mask, name, engine.summarize_signals(solution)))
+    mask, name = ALL_SETTINGS[fit.model]
+    settings.append((mask, name, controls["V1"]))
+
+    rows = []
+    for mask, name, control in settings:
         akt = fit.akt_coefficient * control.akt
         erk = fit.erk_coefficient * control.erk
         if not akt > 0 or not erk > 0:
             raise ValueError(f"Nonpositive weighted signal in {fit.fit_id}, mask {mask}.")
         rows.append(dict(
-            fit_id=fit.fit_id, mask=mask,
-            switches="+".join(factor for index, factor in enumerate(SUBSTITUTIONS)
-                              if mask & (1 << index)) or "none",
+            fit_id=fit.fit_id, mask=mask, switches=name,
             control_akt=control.akt, control_erk=control.erk,
             weighted_akt=akt, weighted_erk=erk, weighted_signal_total=akt + erk,
             effective_weight_ratio=akt / erk,
@@ -135,24 +93,28 @@ def _variant_signal_ratios(fit, config):
     return rows
 
 
-def _calculate_fit(job):
-    fit, config = job
-    engine = SimulationEngine.from_config(ModelAdapter.load(fit.model), config, profile="viability")
+def _calculate_fit(engine, fit):
+    """Compare ERK–ERK (EE) and ERK–AKT (EA) pairs without HRG or ALK inhibition."""
     engine.validate_fit(fit)
     curve_rows, gain_rows = [], []
+    controls = {}
     for variant in ("V1", "V3"):
-        cache = {}
-        control = _signals(engine, fit, variant, cache=cache)
+        control = simulate_target_signals(engine, fit, variant, {}, with_hrg=False)
+        controls[variant] = control
         intercept = fit.viability_intercept
         denominator = (intercept + fit.akt_coefficient * control.akt
                        + fit.erk_coefficient * control.erk)
-        if denominator <= 0 or denominator - intercept <= 0:
-            raise ValueError(f"Nonpositive normalization in {fit.fit_id}, {variant}.")
+        if denominator == 0 or denominator - intercept <= 0:
+            raise ValueError(f"Undefined pathway normalization in {fit.fit_id}, {variant}.")
         for strength in STRENGTHS:
+            # Match the 0.2 activity used in the 80% pair predictions exactly.
+            activity = 0.2 if strength == 0.8 else 1.0 - strength
             minima = {"EE": np.inf, "EA": np.inf}
             pair_losses = []
             for first, second, group in PAIR_GROUPS:
-                signal = _signals(engine, fit, variant, (first, second), strength, cache)
+                signal = simulate_target_signals(
+                    engine, fit, variant, {first: activity, second: activity}, with_hrg=False,
+                )
                 viability = engine.viability_from_summaries(
                     signal, control, intercept=intercept,
                     akt_coefficient=fit.akt_coefficient, erk_coefficient=fit.erk_coefficient,
@@ -167,44 +129,24 @@ def _calculate_fit(job):
                 normalized_score_pp=score * denominator / (denominator - intercept),
             ))
             if strength in GAIN_STRENGTHS:
-                singles = {
-                    target: _weighted_loss(fit, _signals(
-                        engine, fit, variant, (target,), strength, cache,
-                    ), control)
-                    for target in (*ERK_TARGETS, *AKT_TARGETS)
-                }
+                singles = {}
+                for target in (*ERK_TARGETS, *AKT_TARGETS):
+                    signal = simulate_target_signals(engine, fit, variant, {target: activity}, with_hrg=False)
+                    singles[target] = _weighted_loss(fit, signal, control)
                 gain_rows.append(_target_effects(fit, variant, strength, singles, pair_losses))
-    return curve_rows, gain_rows, _variant_signal_ratios(fit, config)
+    return curve_rows, gain_rows, _variant_signal_ratios(engine, fit, controls)
 
 
 def calculate_pathway_tables(
-    fits: Sequence[FitResult], config: dict[str, Any], tables_dir: Path,
-) -> None:
-    """Calculate pathway comparisons for one model's supplied set of accepted fits."""
-    fits = sorted(fits, key=lambda fit: fit.fit_id)
-    models = {fit.model for fit in fits}
-    if len(models) != 1 or not models.issubset(REFERENCE_FIT_COUNTS):
-        raise ValueError("Pathway comparisons require fits from one model, hill or mass_action.")
-    model_name = models.pop()
-    count = REFERENCE_FIT_COUNTS[model_name]
-    if len(fits) != count or len({fit.fit_id for fit in fits}) != count or not all(fit.accepted for fit in fits):
-        raise ValueError(f"Pathway comparisons require {count} distinct accepted {model_name} fits.")
-    simulation = config["simulation"]
-    if ((simulation["start_seconds"], simulation["end_seconds"], simulation["step_seconds"])
-            != (0., 1800., 1.) or simulation["signal_metric"] != "mean"
-            or simulation["solver"]["method"] != "BDF"
-            or simulation["solver"]["viability_tolerance"] != 1e-4):
-        raise ValueError("Pathway comparisons require the published 0–1800 s, 1 s mean and BDF tolerance 1e-4.")
+    engine: SimulationEngine, fits: Sequence[FitResult],
+) -> dict[str, pd.DataFrame]:
+    """Calculate ERK/AKT pair preference, target effects and variant substitutions."""
     curves, gains, variants = [], [], []
-    workers = min(8, os.cpu_count() or 1, len(fits))
-    with ProcessPoolExecutor(max_workers=workers) as pool:
-        for fit, (curve, gain, variant) in zip(fits, pool.map(
-            _calculate_fit, ((fit, config) for fit in fits),
-        )):
-            curves.extend(curve)
-            gains.extend(gain)
-            variants.extend(variant)
-            print(f"[{model_name}] pathway comparisons: {fit.fit_id}", flush=True)
+    for fit in fits:
+        curve, gain, ratios = _calculate_fit(engine, fit)
+        curves.extend(curve)
+        gains.extend(gain)
+        variants.extend(ratios)
     gain_table = pd.DataFrame(gains)
     summary = []
     for (variant, strength), group in gain_table.groupby(["variant", "inhibition_strength"]):
@@ -216,11 +158,13 @@ def calculate_pathway_tables(
                     strength_percent=int(strength * 100), n=len(group),
                     q25=lower, median=median, q75=upper,
                 ))
-    tables_dir = Path(tables_dir)
-    tables_dir.mkdir(parents=True, exist_ok=True)
-    for filename, frame in zip(TABLE_FILENAMES, (
-        pd.DataFrame(curves), gain_table, pd.DataFrame(summary), pd.DataFrame(variants),
-    )):
+    tables = {
+        "pair_preference": pd.DataFrame(curves),
+        "target_effects": gain_table,
+        "target_effects_summary": pd.DataFrame(summary),
+        "variant_signal_ratios": pd.DataFrame(variants),
+    }
+    for name, frame in tables.items():
         if not np.isfinite(frame.select_dtypes(include="number").to_numpy()).all():
-            raise ValueError(f"Nonfinite values in {filename}.")
-        frame.to_csv(tables_dir / filename, index=False)
+            raise ValueError(f"Nonfinite values in {name}.")
+    return tables

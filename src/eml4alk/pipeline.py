@@ -10,8 +10,6 @@ from typing import Any, Sequence
 import numpy as np
 import pandas as pd
 
-from .pathway_analysis import TABLE_FILENAMES, calculate_pathway_tables
-from .pathway_plotting import plot_pathway_figures
 from .config import estimation_seeds, load_config, resolve_project_path
 from .data import load_training_data
 from .drug_prediction import summarize_ranks
@@ -19,6 +17,8 @@ from .estimation import run_estimation
 from .mechanistic_analysis import (
     simulate_ranked_fluxes, simulate_reaction_activities, summarize_reaction_activities,
 )
+from .pathway_analysis import calculate_pathway_tables
+from .pathway_plotting import plot_pathway_figures
 from .reaction_activity_plotting import EDGES, plot_reaction_activity_maps
 from .rank_comparison_plotting import plot_rank_comparisons
 from .perturbations import scenarios_from_config
@@ -147,6 +147,10 @@ def _write_prediction_outputs(
             time_points=time_courses.time_seconds,
             pair_activity_fraction=float(config["drug_prediction"][key]), suffix=suffix,
         ))
+    pathway = calculate_pathway_tables(viability_engine, fits)
+    for name, table in pathway.items():
+        table.to_csv(tables_dir / f"{name}.csv", index=False)
+    tables.update(pathway)
     return tables, time_courses
 
 
@@ -172,7 +176,6 @@ def _write_sensitivity_outputs(
 
 def _generate_plots(
     *,
-    model_name: str,
     processed: pd.DataFrame,
     time_courses: TimeCourses,
     prediction_tables: dict[str, pd.DataFrame],
@@ -182,34 +185,30 @@ def _generate_plots(
 ) -> None:
     """Render the manuscript figures from the current numerical analysis."""
 
-    export = {
-        "formats": tuple(str(item) for item in config["plotting"]["formats"]),
-        "dpi": int(config["plotting"]["dpi"]),
-    }
+    formats = tuple(str(item) for item in config["plotting"]["formats"])
+    dpi = int(config["plotting"]["dpi"])
     if prediction_tables:
         plot_reaction_activity_maps(
-            prediction_tables["reaction_activity_summary"], figures_dir, model_name=model_name, **export,
+            prediction_tables["reaction_activity_summary"], figures_dir, formats=formats, dpi=dpi,
         )
         plot_protein_integrals(
-            prediction_tables["protein_integrals"], figures_dir, model_name=model_name, **export,
+            prediction_tables["protein_integrals"], figures_dir, formats=formats, dpi=dpi,
         )
         plot_dose_responses(
-            processed, prediction_tables["dose"], figures_dir, model_name=model_name, **export,
+            processed, prediction_tables["dose"], figures_dir, formats=formats, dpi=dpi,
         )
         plot_manuscript_dose_responses(
-            processed, prediction_tables["dose"], figures_dir, model_name=model_name, **export,
+            processed, prediction_tables["dose"], figures_dir, formats=formats, dpi=dpi,
         )
         plot_manuscript_single_agents(
-            processed, prediction_tables["dose"], figures_dir, model_name=model_name, **export,
+            processed, prediction_tables["dose"], figures_dir, formats=formats, dpi=dpi,
         )
         plot_time_courses(
-            time_courses, figures_dir, model_name=model_name, **export,
+            time_courses, figures_dir, formats=formats, dpi=dpi,
         )
         plot_parameter_distributions(
-            prediction_tables["parameters"], figures_dir, model_name=model_name, **export,
+            prediction_tables["parameters"], figures_dir, formats=formats, dpi=dpi,
         )
-        scenarios = scenarios_from_config(config)
-        top_n = int(config["plotting"]["top_pairs"])
         summaries_by_strength = {}
         ranks_by_strength = {}
         for suffix, _, fit_prefix, flux_prefix in PAIR_ANALYSES:
@@ -222,7 +221,7 @@ def _generate_plots(
             summaries_by_strength[pair_inhibition] = prediction_tables[f"rank_summary{suffix}"]
             ranks_by_strength[pair_inhibition] = prediction_tables[f"ranked{suffix}"]
             plot_parameter_set_rank_heatmaps(
-                prediction_tables[f"ranked{suffix}"], figures_dir, model_name=model_name, **export,
+                prediction_tables[f"ranked{suffix}"], figures_dir, formats=formats, dpi=dpi,
                 pair_inhibition=pair_inhibition,
                 figure_prefix=fit_prefix,
             )
@@ -230,15 +229,20 @@ def _generate_plots(
                 prediction_tables[f"fluxes{suffix}"], figures_dir,
                 pair_inhibition=pair_inhibition,
                 reactions=config["plotting"].get("flux_reactions", [3, 6, 12, 15, 20, 23, 39, 44]),
-                model_name=model_name, figure_prefix=flux_prefix, **export,
+                formats=formats, dpi=dpi, figure_prefix=flux_prefix,
             )
-        plot_rank_comparisons(summaries_by_strength, figures_dir, scenarios=scenarios,
-                              model_name=model_name, **export)
-        plot_rank_summaries(summaries_by_strength, figures_dir, ranked_predictions=ranks_by_strength,
-                            top_n=top_n, model_name=model_name, **export)
+        plot_rank_comparisons(
+            summaries_by_strength, figures_dir, scenarios=scenarios_from_config(config),
+            formats=formats, dpi=dpi,
+        )
+        plot_rank_summaries(
+            summaries_by_strength, figures_dir, ranked_predictions=ranks_by_strength,
+            top_n=int(config["plotting"]["top_pairs"]), formats=formats, dpi=dpi,
+        )
+        plot_pathway_figures(prediction_tables, figures_dir, model_name=time_courses.model, formats=formats)
     if sensitivity_tables:
         plot_sensitivity(
-            sensitivity_tables["sensitivity"], figures_dir, model_name=model_name, **export,
+            sensitivity_tables["sensitivity"], figures_dir, formats=formats, dpi=dpi,
         )
 
 
@@ -281,9 +285,12 @@ def _replot_saved_run(run_root: Path, models: Sequence[str], config: dict[str, A
     """Read saved tables and redraw figures, recalculating only time courses."""
     processed = _read_plot_csv(run_root / "processed_training_data.csv")
     filenames = {
-        "dose": "dose_response_predictions.csv",
+        "dose": "dose_response_predictions.csv", "parameters": "fitted_parameters.csv",
         "protein_integrals": "protein_integrals.csv", "sensitivity": "sensitivity.csv",
         "reaction_activity_summary": "reaction_activity_summary.csv",
+        "pair_preference": "pair_preference.csv",
+        "target_effects_summary": "target_effects_summary.csv",
+        "variant_signal_ratios": "variant_signal_ratios.csv",
     }
     for suffix, *_ in PAIR_ANALYSES:
         for name, stem in (("ranked", "drug_pair_predictions"),
@@ -292,22 +299,9 @@ def _replot_saved_run(run_root: Path, models: Sequence[str], config: dict[str, A
             filenames[f"{name}{suffix}"] = f"{stem}{suffix}.csv"
     for model_name in models:
         tables_dir = run_root / model_name / "analysis" / "tables"
-        figures_dir = run_root / model_name / "analysis" / "figures"
-        parameters = _read_plot_csv(tables_dir / "fitted_parameters.csv")
-        fits = _load_plot_fits(run_root, model_name, parameters)
-        if any((tables_dir / name).exists() for name in TABLE_FILENAMES):
-            plot_pathway_figures(tables_dir, figures_dir, model_name=model_name,
-                                 formats=config["plotting"]["formats"])
-            if not (tables_dir / "dose_response_predictions.csv").exists():
-                continue
-        elif not (run_root / model_name / "manifest.csv").is_file():
-            raise PipelineError(
-                f"Figures 4B, 7A and 7B need the saved {model_name} pathway tables. "
-                f"Run --stage pathway --model {model_name} --run-id {run_root.name}, then redraw."
-            )
         prediction = {name: _read_plot_csv(tables_dir / filename) for name, filename in filenames.items()}
-        prediction["parameters"] = parameters
         sensitivity = {"sensitivity": prediction.pop("sensitivity")}
+        fits = _load_plot_fits(run_root, model_name, prediction["parameters"])
         model = ModelAdapter.load(model_name)
         print(f"[{model_name}] recalculating baseline time courses and redrawing saved analyses")
         time_courses, _ = simulate_time_courses(
@@ -316,9 +310,9 @@ def _replot_saved_run(run_root: Path, models: Sequence[str], config: dict[str, A
             time_step_seconds=float(config["simulation"]["time_course_step_seconds"]),
         )
         _generate_plots(
-            model_name=model_name, processed=processed, time_courses=time_courses,
+            processed=processed, time_courses=time_courses,
             prediction_tables=prediction, sensitivity_tables=sensitivity,
-            figures_dir=figures_dir, config=config,
+            figures_dir=run_root / model_name / "analysis" / "figures", config=config,
         )
     print(f"Pipeline output: {run_root}")
     return run_root
@@ -334,12 +328,10 @@ def run_pipeline(
 ) -> Path:
     """Execute estimation or reference analysis and return the run directory."""
 
-    if stage not in {"all", "prediction", "sensitivity", "pathway", "plots"}:
+    if stage not in {"all", "prediction", "sensitivity", "plots"}:
         raise PipelineError(f"Unsupported stage: {stage!r}.")
     if stage == "plots" and (estimate or not run_id):
         raise PipelineError("--stage plots requires --run-id and cannot be combined with --estimate.")
-    if stage == "pathway" and estimate:
-        raise PipelineError("--stage pathway uses the supplied reference fits.")
     config = load_config(config_path)
     models = _selected_models(config, model_selection)
     data_path = resolve_project_path(config, config["project"]["data_file"])
@@ -396,12 +388,6 @@ def run_pipeline(
         time_courses: TimeCourses | None = None
         prediction_tables: dict[str, pd.DataFrame] = {}
         sensitivity_tables: dict[str, pd.DataFrame] = {}
-        if not estimate and stage in {"all", "prediction", "pathway"}:
-            calculate_pathway_tables(fits_by_model[model_name], config, tables_dir)
-            if stage == "pathway":
-                parameter_long_table(fits_by_model[model_name]).to_csv(
-                    tables_dir / "fitted_parameters.csv", index=False,
-                )
         if stage in {"all", "prediction"}:
             prediction_tables, time_courses = _write_prediction_outputs(
                 viability_engine=viability_engine,
@@ -421,7 +407,6 @@ def run_pipeline(
         if stage == "all":
             assert time_courses is not None
             _generate_plots(
-                model_name=model_name,
                 processed=processed,
                 time_courses=time_courses,
                 prediction_tables=prediction_tables,
@@ -429,8 +414,5 @@ def run_pipeline(
                 figures_dir=figures_dir,
                 config=config,
             )
-            if not estimate:
-                plot_pathway_figures(tables_dir, figures_dir, model_name=model_name,
-                                     formats=config["plotting"]["formats"])
     print(f"Pipeline output: {run_root}")
     return run_root

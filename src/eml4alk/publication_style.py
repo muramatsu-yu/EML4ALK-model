@@ -6,6 +6,8 @@ import re
 from matplotlib.text import Text
 from matplotlib.transforms import IdentityTransform
 
+from .perturbations import PATHWAY_TARGETS
+
 
 VARIANT_DIFFERENCE_CMAP = "coolwarm"
 
@@ -52,11 +54,6 @@ RC = {
 }
 
 
-PATHWAY_TARGETS = {
-    "RTK (ALK/ERBB)": ("pALK", "pErbB1", "pErbB2_3"),
-    "PI3K/AKT": ("aPI3K", "PIP3", "pAKT"),
-    "MAPK/ERK": ("pShc_GS", "Ras_GTP", "aRaf", "pMEK", "pERK"),
-}
 PATHWAY_COLORS = {
     "RTK (ALK/ERBB)": "#3B948B",
     "PI3K/AKT": "#BF3431",
