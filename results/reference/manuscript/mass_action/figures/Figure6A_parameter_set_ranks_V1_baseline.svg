@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-11-24T14:53:11.246047</dc:date>
+    <dc:date>2026-11-25T15:37:05.696457</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -3683,15 +3683,15 @@ L 292.73811 310.809545
 " style="fill: none; stroke: #2e5c96; stroke-width: 1.5; stroke-linecap: square"/>
    </g>
    <g id="text_178">
-    <!-- MAPK/ERK -->
+    <!-- RAS/MAPK -->
     <g transform="translate(295.13811 312.909545) scale(0.06 -0.06)">
-     <use xlink:href="#ArialMT-4d"/>
-     <use xlink:href="#ArialMT-41" transform="translate(83.300781 0)"/>
-     <use xlink:href="#ArialMT-50" transform="translate(150 0)"/>
-     <use xlink:href="#ArialMT-4b" transform="translate(216.699219 0)"/>
-     <use xlink:href="#ArialMT-2f" transform="translate(283.398438 0)"/>
-     <use xlink:href="#ArialMT-45" transform="translate(311.181641 0)"/>
-     <use xlink:href="#ArialMT-52" transform="translate(377.880859 0)"/>
+     <use xlink:href="#ArialMT-52"/>
+     <use xlink:href="#ArialMT-41" transform="translate(72.216797 0)"/>
+     <use xlink:href="#ArialMT-53" transform="translate(138.916016 0)"/>
+     <use xlink:href="#ArialMT-2f" transform="translate(205.615234 0)"/>
+     <use xlink:href="#ArialMT-4d" transform="translate(233.398438 0)"/>
+     <use xlink:href="#ArialMT-41" transform="translate(316.699219 0)"/>
+     <use xlink:href="#ArialMT-50" transform="translate(383.398438 0)"/>
      <use xlink:href="#ArialMT-4b" transform="translate(450.097656 0)"/>
     </g>
    </g>

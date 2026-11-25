@@ -32,7 +32,7 @@ TARGET_EFFECTS: dict[str, TargetEffect] = {
 PATHWAY_TARGETS = {
     "RTK (ALK/ERBB)": ("pALK", "pErbB1", "pErbB2_3"),
     "PI3K/AKT": ("aPI3K", "PIP3", "pAKT"),
-    "MAPK/ERK": ("pShc_GS", "Ras_GTP", "aRaf", "pMEK", "pERK"),
+    "RAS/MAPK": ("pShc_GS", "Ras_GTP", "aRaf", "pMEK", "pERK"),
 }
 
 

@@ -64,7 +64,7 @@ def _plot_target_effects(summary: pd.DataFrame, figures_dir: Path, formats: Sequ
     ref = summary.set_index(["variant", "stage", "branch", "strength_percent"])
     if not ref.index.is_unique:
         raise ValueError("Target-effect summary contains duplicate conditions.")
-    pathways = {"erk": "MAPK/ERK", "akt": "PI3K/AKT"}
+    pathways = {"erk": "RAS/MAPK", "akt": "PI3K/AKT"}
     figure, axes = plt.subplots(2, 2, sharex=True, sharey=True, figsize=figure_size(FULL_WIDTH, 102))
     figure.subplots_adjust(left=.137, right=.981, top=.915, bottom=.132, wspace=.12, hspace=.21)
     strengths = [round(100 * value) for value in GAIN_STRENGTHS]
