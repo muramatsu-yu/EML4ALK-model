@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .publication_style import (
-    FONT, MM, FULL_WIDTH, HALF_WIDTH, RC, figure_size,
+    FONT, MM, FULL_WIDTH, HALF_WIDTH, PATHWAY_COLORS, RC, figure_size,
     add_colorbar_end_labels, add_panel_label, add_pathway_legend, color_target_labels,
 )
 
@@ -49,10 +49,10 @@ def _save(fig: plt.Figure, output_stem: Path, formats: Sequence[str], dpi: int) 
 # Display names only: CSV identifiers and condition selection stay unchanged.
 DRUG_LABELS = {
     "AKTVIII": ("AKTi", "AKT VIII"),
-    "ERL": ("EGFRi", "Erlotinib"),
-    "LOR": ("ALKi", "Lorlatinib"),
+    "ERL": ("ErbB1i", "erlotinib"),
+    "LOR": ("ALKi", "lorlatinib"),
     "MEKi": ("MEKi", "U0126"),
-    "SAP": ("ErbB2/3i", "Sapitinib"),
+    "SAP": ("ErbB2/3i", "sapitinib"),
     "HRG": ("HRG", None),
 }
 
@@ -100,11 +100,14 @@ def plot_dose_responses(
             f"processed={sorted(missing_processed)}, predictions={sorted(missing_predictions)}"
         )
 
+    letters = {"V1": "A", "V3": "B"}
+    if unknown := set(processed["variant"]) - letters.keys():
+        raise ValueError(f"Unknown dose-response variants: {unknown}")
     panel_width, panel_height = 37.125, 22.5
     column_gap, row_gap = 4.5, 7.0
     left, right, top, bottom = 15.0, 3.0, 12.0, 13.0
     paths = []
-    for variant_index, (variant, variant_data) in enumerate(processed.groupby("variant", sort=True)):
+    for variant, variant_data in processed.groupby("variant", sort=True):
         conditions = list(
             variant_data[keys[:-1]].drop_duplicates().itertuples(index=False, name=None)
         )
@@ -140,11 +143,11 @@ def plot_dose_responses(
 
         for ax in axes.flat[len(conditions):]:
             ax.set_visible(False)
-        letter = chr(ord("A") + variant_index)
-        add_panel_label(fig, letter)
         fig.text(.5, 1 - 5.0 / height, f"EML4::ALK {variant}",
                  ha="center", va="center", fontsize=FONT["title"], fontweight="bold")
         _panel_legend(axes[0, 0], loc="lower left")
+        letter = letters[variant]
+        add_panel_label(fig, letter)
         paths.extend(_save(fig, output_dir / f"FigureS1{letter}_dose_response_{variant}", formats, dpi))
     return paths
 
@@ -506,78 +509,64 @@ def _rank_matrix(summary: pd.DataFrame, targets: Sequence[str], value_column: st
 
 
 def plot_rank_summaries(
-    prediction_summary: pd.DataFrame,
-    output_dir: Path,
-    *,
-    ranked_predictions: pd.DataFrame,
-    pair_inhibition: float,
-    top_n: int = 10,
-    figure_prefix: str = "Figure4",
-    formats: Sequence[str] = ("png", "pdf", "svg"),
-    dpi: int = 300,
+    summaries: dict[float, pd.DataFrame], output_dir: Path, *,
+    ranked_predictions: dict[float, pd.DataFrame], top_n: int = 10,
+    formats: Sequence[str] = ("png", "pdf", "svg"), dpi: int = 300,
 ) -> list[Path]:
-    """Plot baseline top-pair boxes using the per-fit ranks."""
-
-    required = {"variant", "scenario", "target_a", "target_b", "mean_rank"}
-    missing = required - set(prediction_summary.columns)
-    if missing:
-        raise ValueError(f"Prediction summary is missing columns: {sorted(missing)}")
-    raw_required = {"fit_id", "variant", "scenario", "target_a", "target_b", "rank"}
-    missing = raw_required - set(ranked_predictions.columns)
-    if missing:
-        raise ValueError(f"Ranked predictions are missing columns: {sorted(missing)}")
-    baseline = prediction_summary.loc[prediction_summary["scenario"] == "baseline"]
-    if baseline.empty:
-        return []
-    fig = _top_pair_comparison(baseline, ranked_predictions, top_n=top_n,
-                               pair_inhibition=pair_inhibition)
-    return _save(fig, output_dir / f"{figure_prefix}C_top_pairs_comparison", formats, dpi)
-
-
-def _top_pair_comparison(
-    summary: pd.DataFrame, ranked_predictions: pd.DataFrame, *, top_n: int,
-    pair_inhibition: float,
-) -> plt.Figure:
-    """Compare per-fit ranks of the top baseline pairs across variants."""
-    variants = sorted(summary["variant"].unique())
-    width, height = max(FULL_WIDTH, 17.6 * top_n + 4), 80.0
-    fig, axes = plt.subplots(1, len(variants), figsize=figure_size(width, height),
-                             squeeze=False, sharey=True)
-    side = (width - 14 - 10 - 16 * (len(variants) - 1)) / len(variants)
+    """Select baseline top pairs separately by strength and variant for Fig 5C."""
+    strengths = sorted(summaries)
+    if not strengths or summaries.keys() != ranked_predictions.keys():
+        raise ValueError("The top-pair comparison requires matching rank tables for each inhibition level.")
+    if top_n < 1:
+        raise ValueError("top_n must be positive.")
+    width, height = max(FULL_WIDTH, 15 + 15.5 * top_n), 125.
+    fig, axes = plt.subplots(2, len(strengths), figsize=figure_size(width, height),
+                             sharey=True, squeeze=False)
+    fig.subplots_adjust(left=17/width, right=1-2/width, bottom=29/height, top=1-13/height,
+                        hspace=1.05, wspace=.15)
     visible_targets = []
     pair_counts = []
-    for column, (ax, variant) in enumerate(zip(axes.flat, variants)):
-        ax.set_position([(14 + column * (side + 16)) / width, 26 / height,
-                         side / width, 44 / height])
-        subset = summary.loc[summary["variant"] == variant]
-        top = subset.nsmallest(top_n, "mean_rank")
-        labels = top["target_a"].astype(str) + " + " + top["target_b"].astype(str)
-        raw = ranked_predictions.loc[(ranked_predictions["variant"] == variant)
-                                     & (ranked_predictions["scenario"] == "baseline")]
-        values = [raw.loc[(raw["target_a"] == pair.target_a)
-                         & (raw["target_b"] == pair.target_b), "rank"].dropna().to_numpy()
-                  for pair in top.itertuples(index=False)]
-        if any(len(points) == 0 for points in values):
-            raise ValueError(f"Missing per-fit ranks for top pairs: {variant}, baseline.")
-        positions = np.arange(len(top))
-        ax.boxplot(values, positions=positions, widths=.55, showfliers=False)
-        rng = np.random.default_rng(42)
-        for position, points in zip(positions, values):
-            ax.scatter(position + rng.uniform(-.18, .18, len(points)), points,
-                       s=5, color="tab:blue", alpha=.45)
-        ax.set_xticks(positions, labels, rotation=45, ha="right")
-        color_target_labels(ax)
-        ax.set_ylabel("Inhibition rank (1 = lowest viability)" if column == 0 else "")
-        ax.grid(axis="y", alpha=.3)
-        ax.set_title(variant, fontweight="bold")
-        visible_targets.extend(labels)
-        pair_counts.append(len(subset))
+    for col, strength in enumerate(strengths):
+        summary = summaries[strength]
+        ranked = ranked_predictions[strength]
+        for row, variant in enumerate(("V1", "V3")):
+            ax = axes[row, col]
+            subset = summary.loc[(summary["scenario"] == "baseline") & (summary["variant"] == variant)]
+            raw = ranked.loc[(ranked["scenario"] == "baseline") & (ranked["variant"] == variant)]
+            if subset.empty or raw.empty:
+                raise ValueError(f"No baseline ranks for {variant} at {strength:g}.")
+            top = subset.nsmallest(top_n, "mean_rank")
+            labels = top["target_a"].astype(str) + " + " + top["target_b"].astype(str)
+            values = [raw.loc[(raw["target_a"] == pair.target_a) & (raw["target_b"] == pair.target_b),
+                              "rank"].to_numpy(dtype=float) for pair in top.itertuples(index=False)]
+            n_fits = raw["fit_id"].nunique()
+            if any(len(points) != n_fits or not np.isfinite(points).all() for points in values):
+                raise ValueError(f"Incomplete ranks for top pairs: {variant}, {strength:g}.")
+            positions = np.arange(len(top))
+            ax.boxplot(values, positions=positions, widths=.55, showfliers=False)
+            rng = np.random.default_rng(42)
+            for position, points in zip(positions, values):
+                ax.scatter(position + rng.uniform(-.18, .18, len(points)), points,
+                           s=5, color="tab:blue", alpha=.45)
+            ax.set_xticks(positions, labels, rotation=58, ha="right")
+            color_target_labels(ax)
+            ax.grid(axis="y", alpha=.3)
+            if row == 0:
+                ax.set_title(f"{100 * strength:g}%", fontsize=FONT["heading"], fontweight="bold")
+            visible_targets.extend(labels)
+            pair_counts.append(len(subset))
     axes[0, 0].set_ylim(.5, max(pair_counts) + .5)
-    fig.text(.5, 1 - 2 / height, f"Pair-target inhibition: {100 * pair_inhibition:g}%",
-             ha="center", va="top", fontsize=FONT["heading"])
-    add_pathway_legend(fig, y=5 / height, targets=visible_targets)
+    for row, variant in enumerate(("V1", "V3")):
+        ax = axes[row, 0]
+        box = ax.get_position()
+        fig.text(3 / width, (box.y0 + box.y1)/2, variant, rotation=90, ha="center", va="center",
+                 fontweight="bold", fontsize=FONT["variant"])
+        ax.set_ylabel("Inhibition rank\n(1 = lowest viability)")
+    fig.text(.50, 1-2/height, "Per-target inhibition", ha="center", va="top",
+             fontweight="normal", fontsize=FONT["heading"])
+    add_pathway_legend(fig, y=4.5/height, targets=visible_targets)
     add_panel_label(fig, "C")
-    return fig
+    return _save(fig, output_dir / "Figure5C_top_pairs_comparison", formats, dpi)
 
 
 def plot_parameter_set_rank_heatmaps(
@@ -585,7 +574,7 @@ def plot_parameter_set_rank_heatmaps(
     output_dir: Path,
     *,
     pair_inhibition: float,
-    figure_prefix: str = "Figure5",
+    figure_prefix: str = "Figure6",
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
@@ -678,6 +667,28 @@ def plot_parameter_set_rank_heatmaps(
     return paths
 
 
+_SENSITIVITY_GROUPS = {
+    "model_parameter": {
+        "RTK (ALK/ERBB)": (
+            "kf1 kr1 kf2 kr2 kf10 kr10 kf19 kr19 kf47 kf49 K_COND_V1 K_COND_V3"
+        ).split(),
+        "PI3K/AKT": (
+            "kf3 kf4 kf5 kf12 k20_V1 k20_V3 kf21 kf22 V30 K30 "
+            "V42 K42 V43 K43 V44 K44 V45 K45"
+        ).split(),
+        "RAS/ERK": (
+            "kf6 kf7 kf8 kf15 k23_V1 k23_V3 kf24 kf25 kf27 V29 K29 "
+            "V32 K32 V34 K34 V35 K35 V36 K36 V37 K37 V38 K38 V39 K39 V40 K40"
+        ).split(),
+    },
+    "initial_concentration": {
+        "RTK (ALK/ERBB)": "GF1 ErbB1 GF2 ErbB2_3 ALK HRG V3_ErbB".split(),
+        "PI3K/AKT": "PI3K PI AKT".split(),
+        "RAS/ERK": "Shc GS Ras_GDP Raf MEK ERK".split(),
+    },
+}
+
+
 def plot_sensitivity(
     sensitivity: pd.DataFrame,
     output_dir: Path,
@@ -685,11 +696,11 @@ def plot_sensitivity(
     formats: Sequence[str] = ("png", "pdf", "svg"),
     dpi: int = 300,
 ) -> list[Path]:
-    """Plot sensitivities separately by type, ranking targets within each variant.
+    """Group kinetic parameters by reaction pathway; rank initial levels within variant.
 
-    Each panel orders all targets by descending mean absolute sensitivity and shows
-    their signed per-fit sensitivity distributions on a shared y-axis scale.
-    Variant panels are stacked vertically, keeping their separate target order.
+    RTK recruitment of PI3K or Shc belongs to its downstream branch. Shared
+    receptor regulation (including K_COND, which acts on both branches) belongs
+    to RTK. Each box retains the signed sensitivities of the individual fits.
     """
 
     required = {"fit_id", "variant", "target_type", "target_name", "sensitivity"}
@@ -698,11 +709,11 @@ def plot_sensitivity(
         raise ValueError(f"Sensitivity table is missing columns: {sorted(missing)}")
     variants = sorted(sensitivity["variant"].astype(str).unique())
     plot_groups = (
-        ("model_parameter", "model parameters", "FigureS9A_sensitivity_model_parameters"),
+        ("model_parameter", "model parameters", "Figure8A_sensitivity_model_parameters"),
         (
             "initial_concentration",
             "initial concentrations",
-            "FigureS9B_sensitivity_initial_concentrations",
+            "Figure8B_sensitivity_initial_concentrations",
         ),
     )
     paths: list[Path] = []
@@ -710,6 +721,11 @@ def plot_sensitivity(
         type_data = sensitivity.loc[sensitivity["target_type"] == target_type]
         if type_data.empty:
             continue
+        pathways = {name: group for group, names in _SENSITIVITY_GROUPS[target_type].items()
+                    for name in names}
+        observed = set(type_data["target_name"])
+        if unknown := observed - pathways.keys():
+            raise ValueError(f"Unclassified {target_type} sensitivity targets: {sorted(unknown)}")
         fig, axes = plt.subplots(
             len(variants),
             1,
@@ -719,17 +735,16 @@ def plot_sensitivity(
         )
         for ax, variant in zip(axes.flat, variants):
             variant_data = type_data.loc[type_data["variant"] == variant]
-            scores = (
-                variant_data.groupby("target_name", as_index=False)
-                .agg(
-                    mean_absolute_sensitivity=(
-                        "sensitivity",
-                        lambda values: float(np.nanmean(np.abs(values))),
-                    )
+            if target_type == "model_parameter":
+                labels = [name for name in pathways if name in observed]
+                for index in range(1, len(labels)):
+                    if pathways[labels[index]] != pathways[labels[index - 1]]:
+                        ax.axvline(index + .5, color=".73", linewidth=.6, zorder=0)
+            else:
+                scores = variant_data.groupby("target_name")["sensitivity"].agg(
+                    lambda values: float(np.nanmean(np.abs(values)))
                 )
-                .sort_values("mean_absolute_sensitivity", ascending=False, kind="stable")
-            )
-            labels = scores["target_name"].astype(str).tolist()
+                labels = scores.sort_values(ascending=False, kind="stable").index.tolist()
             values = [
                 variant_data.loc[
                     variant_data["target_name"] == target_name,
@@ -740,10 +755,13 @@ def plot_sensitivity(
             ax.boxplot(values, tick_labels=labels, showfliers=False)
             ax.axhline(0, color="0.35", linewidth=0.8)
             ax.tick_params(axis="x", labelrotation=90)
+            for label in ax.get_xticklabels():
+                label.set_color(PATHWAY_COLORS[pathways[label.get_text()]])
             ax.set_ylabel("Sensitivity")
             ax.set_title(f"EML4::ALK {variant}")
         fig.suptitle(f"Viability sensitivity to {title}")
-        fig.tight_layout()
+        add_pathway_legend(fig, y=5 * MM / fig.get_figheight())
+        fig.tight_layout(rect=(0, 7 * MM / fig.get_figheight(), 1, 1))
         add_panel_label(fig, "A" if target_type == "model_parameter" else "B")
         paths.extend(_save(fig, output_dir / filename, formats, dpi))
     return paths
@@ -835,15 +853,15 @@ def plot_protein_integrals(
         if index % 3 == 0:
             ax.set_ylabel("EML4::ALK V3 AUC")
     axes[0, 0].legend(loc="upper left", frameon=False, handlelength=1.2, borderpad=.2)
-    fig.suptitle("Integrated protein signals", y=.98)
-    return _save(fig, output_dir / "FigureS4_protein_integrals", formats, dpi)
+    add_panel_label(fig, "A")
+    return _save(fig, output_dir / "Figure4A_protein_integrals", formats, dpi)
 
 
 def plot_reaction_fluxes(
     fluxes: pd.DataFrame, output_dir: Path, *,
     pair_inhibition: float,
     reactions: Sequence[int] = (3, 6, 12, 15, 20, 23, 39, 44),
-    figure_prefix: str = "FigureS10",
+    figure_prefix: str = "FigureS6",
     formats: Sequence[str] = ("png", "pdf", "svg"), dpi: int = 300,
 ) -> list[Path]:
     """Compare baseline variants on the shared union of top pairs."""

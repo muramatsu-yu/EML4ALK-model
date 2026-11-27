@@ -30,8 +30,6 @@ This runs both models using the accepted fits and matching
 [preprocessed experimental data](results/reference/processed_training_data.csv)
 in `results/reference/`. It recalculates simulations and sensitivity analyses
 and exports numerical tables and figures; parameter estimation is not repeated.
-See the [provisional reproducibility notes](#reproducibility-notes-provisional)
-for the preprocessing comparison currently under review.
 
 To select one model and name its output directory:
 
@@ -42,7 +40,9 @@ python run_pipeline.py --model mass_action --run-id mass_action_analysis
 
 Outputs are saved under `results/runs/<run_id>/`, with numerical CSV files in
 `<model>/analysis/tables/` and PNG, PDF and SVG figures in
-`<model>/analysis/figures/`. 
+`<model>/analysis/figures/`. In the [manuscript outputs](results/reference/manuscript/),
+the mass-action files numbered S1A–B and 5A–C correspond to manuscript panels
+S9A–B and S10A–C, respectively.
 Without `--run-id`, a new directory is named using Japan time. Reusing an explicit
 run ID can overwrite analysis outputs; choose a new name to retain earlier results.
 
@@ -63,15 +63,11 @@ python run_pipeline.py --stage plots --run-id existing_run
 ```
 
 Replace `existing_run` with a completed analysis directory under `results/runs/`.
-This overwrites its figures using saved tables and the original fit archives;
-only baseline time courses are recalculated. Add `--model hill` or
+Keep the model, simulation and treatment settings from the original run. A redraw
+uses the current settings to recalculate baseline time courses and label saved
+pair predictions. It overwrites the figures in that run. Add `--model hill` or
 `--model mass_action` to redraw one model.
-
-Use this for styling changes while keeping the analysis settings unchanged.
-Changes to models, parameters or numerical settings require a new analysis run.
-Saved tables for all three pair-inhibition strengths and sensitivity are required;
-older runs missing these tables need a full analysis first. This stage requires
-`--run-id` and cannot be combined with `--estimate`.
+The `plots` stage requires `--run-id` and cannot be combined with `--estimate`.
 
 ## Re-estimate parameters
 
@@ -85,33 +81,17 @@ python run_pipeline.py --estimate --run-id new_fits
 Add `--model hill` or `--model mass_action` to estimate one model. Estimation can
 take substantial time. Seeds 1–50 are used by default; adjust `estimation.seed_start`,
 `estimation.seed_end` and `estimation.workers` in `config.yaml` as needed
-(`workers: -1` uses all available CPUs). Repeating the command with the same run ID
-resumes saved seeds; keep the inputs and estimation settings unchanged when resuming.
+(`workers: -1` uses all available CPUs). Resuming with the same run ID reuses
+completed seeds. Start estimation with a new run ID if you change the input
+data, model or settings that affect how fits are calculated or accepted.
 
 Each seed saves an NPZ parameter archive, and `manifest.csv` records fit quality.
-With the supplied configuration, fits with RMSE ≤ 14 are used downstream.
+With the supplied configuration, downstream analyses and figures use all fits
+in that run with RMSE ≤ 14, including fits saved before resuming.
 
-## Reproducibility notes (provisional)
-
-> **DRAFT — these observations are recorded for discussion. The interpretation
-> and final wording will be reviewed before public release.**
-
-The supplied preprocessing table was used for the original parameter estimation.
-In the author's recent check on the original compute cluster, the maximum absolute
-change in target viability was approximately 9.3 × 10⁻¹³ percentage points.
-
-The author also checked preprocessing locally under WSL using an environment
-created from the supplied environment file. Relative to the supplied table, the
-maximum target difference was 3.793 percentage points. Across the 340
-positive-concentration training conditions, the RMSE between the two sets of
-targets was 0.4119 percentage points.
-
-Using the same saved predictions from the 42 accepted Hill parameter sets, RMSE
-increased by 0.0173–0.0646 (mean 0.0414) when evaluated against the locally
-reprocessed targets. Nine sets crossed the threshold of 14 in this comparison.
-Parameters were not re-estimated, and the original fits and acceptance decisions
-have not been changed. The cause of the preprocessing difference remains unresolved.
-
-Default runs reuse the supplied preprocessing table and corresponding fits;
-`--estimate` repeats preprocessing from raw data. See [data/README.md](data/README.md)
-for the input format and preprocessing procedure.
+The default analysis uses the original viability targets and accepted fits.
+Repeating [preprocessing](data/README.md) with `--estimate` can give different
+targets across environments. In a WSL2 run, the differences across 340 training
+conditions had an RMSE of 0.41 percentage points (maximum absolute difference
+3.79 points). Some accepted fits exceeded the cutoff when rescored against
+these targets.

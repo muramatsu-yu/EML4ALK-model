@@ -517,6 +517,19 @@ class SimulationEngine:
         )
 
 
+def simulate_target_signals(
+    engine: SimulationEngine, fit: Any, variant: str, target_activities: Mapping[str, float],
+    *, with_hrg: bool,
+) -> SignalSummary:
+    """Apply target inhibition to model parameters and terminal signal readouts."""
+    parameters, readouts = parameter_activity_map(engine.model, target_activities)
+    solution = engine.solve_context(
+        fit.parameters, fit.initial_values, variant=variant, with_hrg=with_hrg,
+        parameter_activities=parameters,
+    )
+    return engine.summarize_signals(solution, readout_activities=readouts)
+
+
 def simulate_pair_predictions(
     *,
     engine: Any,
@@ -535,31 +548,15 @@ def simulate_pair_predictions(
         engine.validate_fit(fit)
         for variant in variants:
             for scenario in scenarios:
-                control_solution = engine.solve_context(
-                    fit.parameters,
-                    fit.initial_values,
-                    variant=variant,
-                    with_hrg=scenario.with_hrg,
-                )
-                control_summary = engine.summarize_signals(control_solution)
+                control_summary = simulate_target_signals(engine, fit, variant, {}, with_hrg=scenario.with_hrg)
                 for target_a, target_b in target_pairs(scenario):
                     activities: dict[str, float] = {}
                     if scenario.alk_inhibition > 0:
                         activities["pALK"] = scenario.alk_activity
                     activities[target_a] = pair_activity_fraction
                     activities[target_b] = pair_activity_fraction
-                    parameter_activities, readout_activities = parameter_activity_map(
-                        engine.model, activities
-                    )
-                    drug_solution = engine.solve_context(
-                        fit.parameters,
-                        fit.initial_values,
-                        variant=variant,
-                        with_hrg=scenario.with_hrg,
-                        parameter_activities=parameter_activities,
-                    )
-                    drug_summary = engine.summarize_signals(
-                        drug_solution, readout_activities=readout_activities
+                    drug_summary = simulate_target_signals(
+                        engine, fit, variant, activities, with_hrg=scenario.with_hrg,
                     )
                     viability = engine.viability_from_summaries(
                         drug_summary,

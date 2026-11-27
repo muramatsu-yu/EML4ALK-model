@@ -17,6 +17,8 @@ from .estimation import run_estimation
 from .mechanistic_analysis import (
     simulate_ranked_fluxes, simulate_reaction_activities, summarize_reaction_activities,
 )
+from .pathway_analysis import calculate_pathway_tables
+from .pathway_plotting import plot_pathway_figures
 from .reaction_activity_plotting import EDGES, plot_reaction_activity_maps
 from .rank_comparison_plotting import plot_rank_comparisons
 from .perturbations import scenarios_from_config
@@ -44,11 +46,11 @@ from .simulation import (
 )
 
 
-# Table suffix, activity setting, rank / per-fit rank / flux figure prefixes.
+# Table suffix, activity setting, per-fit rank / flux figure prefixes.
 PAIR_ANALYSES = (
-    ("", "pair_activity_fraction", "Figure4", "Figure5", "FigureS10"),
-    ("_high_inhibition", "high_inhibition_pair_activity_fraction", "FigureS5", "FigureS7", "FigureS11"),
-    ("_low_inhibition", "low_inhibition_pair_activity_fraction", "FigureS6", "FigureS8", "FigureS12"),
+    ("", "pair_activity_fraction", "Figure6", "FigureS6"),
+    ("_high_inhibition", "high_inhibition_pair_activity_fraction", "FigureS4", "FigureS7"),
+    ("_low_inhibition", "low_inhibition_pair_activity_fraction", "FigureS5", "FigureS8"),
 )
 
 
@@ -145,6 +147,10 @@ def _write_prediction_outputs(
             time_points=time_courses.time_seconds,
             pair_activity_fraction=float(config["drug_prediction"][key]), suffix=suffix,
         ))
+    pathway = calculate_pathway_tables(viability_engine, fits)
+    for name, table in pathway.items():
+        table.to_csv(tables_dir / f"{name}.csv", index=False)
+    tables.update(pathway)
     return tables, time_courses
 
 
@@ -203,26 +209,17 @@ def _generate_plots(
         plot_parameter_distributions(
             prediction_tables["parameters"], figures_dir, formats=formats, dpi=dpi,
         )
-        for suffix, _, rank_prefix, fit_prefix, flux_prefix in PAIR_ANALYSES:
+        summaries_by_strength = {}
+        ranks_by_strength = {}
+        for suffix, _, fit_prefix, flux_prefix in PAIR_ANALYSES:
             # Use the saved perturbations so redraws describe the actual analysis.
             inhibitions = np.unique(prediction_tables[f"ranked{suffix}"][
                 ["target_a_inhibition", "target_b_inhibition"]].to_numpy(dtype=float))
             if len(inhibitions) != 1 or not 0 < inhibitions[0] < 1:
                 raise PipelineError("Pair-inhibition figures require one shared inhibition fraction.")
             pair_inhibition = float(inhibitions[0])
-            plot_rank_summaries(
-                prediction_tables[f"rank_summary{suffix}"], figures_dir,
-                ranked_predictions=prediction_tables[f"ranked{suffix}"],
-                pair_inhibition=pair_inhibition,
-                top_n=int(config["plotting"]["top_pairs"]), formats=formats, dpi=dpi,
-                figure_prefix=rank_prefix,
-            )
-            plot_rank_comparisons(
-                prediction_tables[f"rank_summary{suffix}"], figures_dir,
-                scenarios=scenarios_from_config(config), formats=formats, dpi=dpi,
-                pair_inhibition=pair_inhibition,
-                figure_prefix=rank_prefix,
-            )
+            summaries_by_strength[pair_inhibition] = prediction_tables[f"rank_summary{suffix}"]
+            ranks_by_strength[pair_inhibition] = prediction_tables[f"ranked{suffix}"]
             plot_parameter_set_rank_heatmaps(
                 prediction_tables[f"ranked{suffix}"], figures_dir, formats=formats, dpi=dpi,
                 pair_inhibition=pair_inhibition,
@@ -234,6 +231,15 @@ def _generate_plots(
                 reactions=config["plotting"].get("flux_reactions", [3, 6, 12, 15, 20, 23, 39, 44]),
                 formats=formats, dpi=dpi, figure_prefix=flux_prefix,
             )
+        plot_rank_comparisons(
+            summaries_by_strength, figures_dir, scenarios=scenarios_from_config(config),
+            formats=formats, dpi=dpi,
+        )
+        plot_rank_summaries(
+            summaries_by_strength, figures_dir, ranked_predictions=ranks_by_strength,
+            top_n=int(config["plotting"]["top_pairs"]), formats=formats, dpi=dpi,
+        )
+        plot_pathway_figures(prediction_tables, figures_dir, model_name=time_courses.model, formats=formats)
     if sensitivity_tables:
         plot_sensitivity(
             sensitivity_tables["sensitivity"], figures_dir, formats=formats, dpi=dpi,
@@ -282,6 +288,9 @@ def _replot_saved_run(run_root: Path, models: Sequence[str], config: dict[str, A
         "dose": "dose_response_predictions.csv", "parameters": "fitted_parameters.csv",
         "protein_integrals": "protein_integrals.csv", "sensitivity": "sensitivity.csv",
         "reaction_activity_summary": "reaction_activity_summary.csv",
+        "pair_preference": "pair_preference.csv",
+        "target_effects_summary": "target_effects_summary.csv",
+        "variant_signal_ratios": "variant_signal_ratios.csv",
     }
     for suffix, *_ in PAIR_ANALYSES:
         for name, stem in (("ranked", "drug_pair_predictions"),
