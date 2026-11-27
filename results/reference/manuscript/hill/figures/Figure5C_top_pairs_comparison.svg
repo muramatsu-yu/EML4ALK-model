@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-11-25T15:36:47.812312</dc:date>
+    <dc:date>2026-11-27T14:26:26.191324</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -8817,14 +8817,14 @@ z
   </g>
   <g id="legend_1">
    <g id="line2d_481">
-    <path d="M 215.04186 346.169491 
-L 217.74186 346.169491 
-L 220.44186 346.169491 
+    <path d="M 217.375298 346.169491 
+L 220.075298 346.169491 
+L 222.775298 346.169491 
 " style="fill: none; stroke: #bf3431; stroke-width: 1.5; stroke-linecap: square"/>
    </g>
    <g id="text_199">
     <!-- PI3K/AKT -->
-    <g transform="translate(222.84186 348.269491) scale(0.06 -0.06)">
+    <g transform="translate(225.175298 348.269491) scale(0.06 -0.06)">
      <defs>
       <path id="ArialMT-2f" d="M 0 -78 
 L 1328 4659 
@@ -8845,22 +8845,21 @@ z
     </g>
    </g>
    <g id="line2d_482">
-    <path d="M 256.38561 346.169491 
-L 259.08561 346.169491 
-L 261.78561 346.169491 
+    <path d="M 258.719048 346.169491 
+L 261.419048 346.169491 
+L 264.119048 346.169491 
 " style="fill: none; stroke: #2e5c96; stroke-width: 1.5; stroke-linecap: square"/>
    </g>
    <g id="text_200">
-    <!-- RAS/MAPK -->
-    <g transform="translate(264.18561 348.269491) scale(0.06 -0.06)">
+    <!-- RAS/ERK -->
+    <g transform="translate(266.519048 348.269491) scale(0.06 -0.06)">
      <use xlink:href="#ArialMT-52"/>
      <use xlink:href="#ArialMT-41" transform="translate(72.216797 0)"/>
      <use xlink:href="#ArialMT-53" transform="translate(138.916016 0)"/>
      <use xlink:href="#ArialMT-2f" transform="translate(205.615234 0)"/>
-     <use xlink:href="#ArialMT-4d" transform="translate(233.398438 0)"/>
-     <use xlink:href="#ArialMT-41" transform="translate(316.699219 0)"/>
-     <use xlink:href="#ArialMT-50" transform="translate(383.398438 0)"/>
-     <use xlink:href="#ArialMT-4b" transform="translate(450.097656 0)"/>
+     <use xlink:href="#ArialMT-45" transform="translate(233.398438 0)"/>
+     <use xlink:href="#ArialMT-52" transform="translate(300.097656 0)"/>
+     <use xlink:href="#ArialMT-4b" transform="translate(372.314453 0)"/>
     </g>
    </g>
   </g>

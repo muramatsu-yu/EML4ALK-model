@@ -57,7 +57,7 @@ RC = {
 PATHWAY_COLORS = {
     "RTK (ALK/ERBB)": "#3B948B",
     "PI3K/AKT": "#BF3431",
-    "RAS/MAPK": "#2E5C96",
+    "RAS/ERK": "#2E5C96",
 }
 TARGET_COLORS = {target: PATHWAY_COLORS[pathway]
                  for pathway, targets in PATHWAY_TARGETS.items() for target in targets}

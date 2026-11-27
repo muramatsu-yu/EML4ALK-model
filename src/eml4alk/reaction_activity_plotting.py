@@ -237,7 +237,7 @@ def draw_map(summary, condition, width_max, colour_limit):
         )
 
     pathway_bracket(ax, 2.15, 5.78, "PI3K/AKT signalling")
-    pathway_bracket(ax, -3.25, .35, "RAS/MAPK signalling")
+    pathway_bracket(ax, -3.25, .35, "RAS/ERK signalling")
 
     # Keep the colour key aligned with the fixed network layout.
     left, right, bottom, top = 7.0, 11.6, 5.55, 5.76

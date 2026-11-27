@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-11-25T15:37:18.689299</dc:date>
+    <dc:date>2026-11-27T14:26:56.406163</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -461,7 +461,7 @@ L 89.102362 32.24419
      </g>
     </g>
     <g id="text_7">
-     <!-- RAS/MAPK target -->
+     <!-- RAS/ERK target -->
      <g transform="translate(93.902362 34.34419) scale(0.06 -0.06)">
       <defs>
        <path id="ArialMT-52" d="M 503 0 
@@ -559,46 +559,19 @@ L 453 -78
 L 0 -78 
 z
 " transform="scale(0.015625)"/>
-       <path id="ArialMT-4d" d="M 475 0 
-L 475 4581 
-L 1388 4581 
-L 2472 1338 
-Q 2622 884 2691 659 
-Q 2769 909 2934 1394 
-L 4031 4581 
-L 4847 4581 
-L 4847 0 
-L 4263 0 
-L 4263 3834 
-L 2931 0 
-L 2384 0 
-L 1059 3900 
-L 1059 0 
-L 475 0 
-z
-" transform="scale(0.015625)"/>
-       <path id="ArialMT-50" d="M 494 0 
-L 494 4581 
-L 2222 4581 
-Q 2678 4581 2919 4538 
-Q 3256 4481 3484 4323 
-Q 3713 4166 3852 3881 
-Q 3991 3597 3991 3256 
-Q 3991 2672 3619 2267 
-Q 3247 1863 2275 1863 
-L 1100 1863 
-L 1100 0 
-L 494 0 
-z
-M 1100 2403 
-L 2284 2403 
-Q 2872 2403 3119 2622 
-Q 3366 2841 3366 3238 
-Q 3366 3525 3220 3729 
-Q 3075 3934 2838 4000 
-Q 2684 4041 2272 4041 
-L 1100 4041 
-L 1100 2403 
+       <path id="ArialMT-45" d="M 506 0 
+L 506 4581 
+L 3819 4581 
+L 3819 4041 
+L 1113 4041 
+L 1113 2638 
+L 3647 2638 
+L 3647 2100 
+L 1113 2100 
+L 1113 541 
+L 3925 541 
+L 3925 0 
+L 506 0 
 z
 " transform="scale(0.015625)"/>
        <path id="ArialMT-4b" d="M 469 0 
@@ -762,17 +735,16 @@ z
       <use xlink:href="#ArialMT-41" transform="translate(72.216797 0)"/>
       <use xlink:href="#ArialMT-53" transform="translate(138.916016 0)"/>
       <use xlink:href="#ArialMT-2f" transform="translate(205.615234 0)"/>
-      <use xlink:href="#ArialMT-4d" transform="translate(233.398438 0)"/>
-      <use xlink:href="#ArialMT-41" transform="translate(316.699219 0)"/>
-      <use xlink:href="#ArialMT-50" transform="translate(383.398438 0)"/>
-      <use xlink:href="#ArialMT-4b" transform="translate(450.097656 0)"/>
-      <use xlink:href="#ArialMT-20" transform="translate(516.796875 0)"/>
-      <use xlink:href="#ArialMT-74" transform="translate(544.580078 0)"/>
-      <use xlink:href="#ArialMT-61" transform="translate(572.363281 0)"/>
-      <use xlink:href="#ArialMT-72" transform="translate(627.978516 0)"/>
-      <use xlink:href="#ArialMT-67" transform="translate(661.279297 0)"/>
-      <use xlink:href="#ArialMT-65" transform="translate(716.894531 0)"/>
-      <use xlink:href="#ArialMT-74" transform="translate(772.509766 0)"/>
+      <use xlink:href="#ArialMT-45" transform="translate(233.398438 0)"/>
+      <use xlink:href="#ArialMT-52" transform="translate(300.097656 0)"/>
+      <use xlink:href="#ArialMT-4b" transform="translate(372.314453 0)"/>
+      <use xlink:href="#ArialMT-20" transform="translate(439.013672 0)"/>
+      <use xlink:href="#ArialMT-74" transform="translate(466.796875 0)"/>
+      <use xlink:href="#ArialMT-61" transform="translate(494.580078 0)"/>
+      <use xlink:href="#ArialMT-72" transform="translate(550.195312 0)"/>
+      <use xlink:href="#ArialMT-67" transform="translate(583.496094 0)"/>
+      <use xlink:href="#ArialMT-65" transform="translate(639.111328 0)"/>
+      <use xlink:href="#ArialMT-74" transform="translate(694.726562 0)"/>
      </g>
     </g>
     <g id="line2d_17">
@@ -788,6 +760,30 @@ L 89.102362 40.874815
      <!-- PI3K/AKT target -->
      <g transform="translate(93.902362 42.974815) scale(0.06 -0.06)">
       <defs>
+       <path id="ArialMT-50" d="M 494 0 
+L 494 4581 
+L 2222 4581 
+Q 2678 4581 2919 4538 
+Q 3256 4481 3484 4323 
+Q 3713 4166 3852 3881 
+Q 3991 3597 3991 3256 
+Q 3991 2672 3619 2267 
+Q 3247 1863 2275 1863 
+L 1100 1863 
+L 1100 0 
+L 494 0 
+z
+M 1100 2403 
+L 2284 2403 
+Q 2872 2403 3119 2622 
+Q 3366 2841 3366 3238 
+Q 3366 3525 3220 3729 
+Q 3075 3934 2838 4000 
+Q 2684 4041 2272 4041 
+L 1100 4041 
+L 1100 2403 
+z
+" transform="scale(0.015625)"/>
        <path id="ArialMT-49" d="M 597 0 
 L 597 4581 
 L 1203 4581 

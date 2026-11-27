@@ -13,7 +13,7 @@ from .results import FitResult
 from .simulation import SimulationEngine, simulate_target_signals
 
 
-ERK_TARGETS = PATHWAY_TARGETS["RAS/MAPK"]
+ERK_TARGETS = PATHWAY_TARGETS["RAS/ERK"]
 AKT_TARGETS = PATHWAY_TARGETS["PI3K/AKT"]
 PAIR_GROUPS = (
     [(a, b, "EE") for a, b in combinations(ERK_TARGETS, 2)]

@@ -676,7 +676,7 @@ _SENSITIVITY_GROUPS = {
             "kf3 kf4 kf5 kf12 k20_V1 k20_V3 kf21 kf22 V30 K30 "
             "V42 K42 V43 K43 V44 K44 V45 K45"
         ).split(),
-        "RAS/MAPK": (
+        "RAS/ERK": (
             "kf6 kf7 kf8 kf15 k23_V1 k23_V3 kf24 kf25 kf27 V29 K29 "
             "V32 K32 V34 K34 V35 K35 V36 K36 V37 K37 V38 K38 V39 K39 V40 K40"
         ).split(),
@@ -684,7 +684,7 @@ _SENSITIVITY_GROUPS = {
     "initial_concentration": {
         "RTK (ALK/ERBB)": "GF1 ErbB1 GF2 ErbB2_3 ALK HRG V3_ErbB".split(),
         "PI3K/AKT": "PI3K PI AKT".split(),
-        "RAS/MAPK": "Shc GS Ras_GDP Raf MEK ERK".split(),
+        "RAS/ERK": "Shc GS Ras_GDP Raf MEK ERK".split(),
     },
 }
 

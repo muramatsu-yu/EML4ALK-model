@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-11-25T15:36:49.773201</dc:date>
+    <dc:date>2026-11-27T14:26:28.206363</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -6879,14 +6879,14 @@ z
   </g>
   <g id="legend_1">
    <g id="line2d_815">
-    <path d="M 184.08936 353.32923 
-L 186.78936 353.32923 
-L 189.48936 353.32923 
+    <path d="M 186.422798 353.32923 
+L 189.122798 353.32923 
+L 191.822798 353.32923 
 " style="fill: none; stroke: #3b948b; stroke-width: 1.5; stroke-linecap: square"/>
    </g>
    <g id="text_130">
     <!-- RTK (ALK/ERBB) -->
-    <g transform="translate(191.88936 355.42923) scale(0.06 -0.06)">
+    <g transform="translate(194.222798 355.42923) scale(0.06 -0.06)">
      <defs>
       <path id="ArialMT-52" d="M 503 0 
 L 503 4581 
@@ -7022,14 +7022,14 @@ z
     </g>
    </g>
    <g id="line2d_816">
-    <path d="M 245.99436 353.32923 
-L 248.69436 353.32923 
-L 251.39436 353.32923 
+    <path d="M 248.327798 353.32923 
+L 251.027798 353.32923 
+L 253.727798 353.32923 
 " style="fill: none; stroke: #bf3431; stroke-width: 1.5; stroke-linecap: square"/>
    </g>
    <g id="text_131">
     <!-- PI3K/AKT -->
-    <g transform="translate(253.79436 355.42923) scale(0.06 -0.06)">
+    <g transform="translate(256.127798 355.42923) scale(0.06 -0.06)">
      <defs>
       <path id="ArialMT-50" d="M 494 0 
 L 494 4581 
@@ -7074,22 +7074,21 @@ z
     </g>
    </g>
    <g id="line2d_817">
-    <path d="M 287.33811 353.32923 
-L 290.03811 353.32923 
-L 292.73811 353.32923 
+    <path d="M 289.671548 353.32923 
+L 292.371548 353.32923 
+L 295.071548 353.32923 
 " style="fill: none; stroke: #2e5c96; stroke-width: 1.5; stroke-linecap: square"/>
    </g>
    <g id="text_132">
-    <!-- RAS/MAPK -->
-    <g transform="translate(295.13811 355.42923) scale(0.06 -0.06)">
+    <!-- RAS/ERK -->
+    <g transform="translate(297.471548 355.42923) scale(0.06 -0.06)">
      <use xlink:href="#ArialMT-52"/>
      <use xlink:href="#ArialMT-41" transform="translate(72.216797 0)"/>
      <use xlink:href="#ArialMT-53" transform="translate(138.916016 0)"/>
      <use xlink:href="#ArialMT-2f" transform="translate(205.615234 0)"/>
-     <use xlink:href="#ArialMT-4d" transform="translate(233.398438 0)"/>
-     <use xlink:href="#ArialMT-41" transform="translate(316.699219 0)"/>
-     <use xlink:href="#ArialMT-50" transform="translate(383.398438 0)"/>
-     <use xlink:href="#ArialMT-4b" transform="translate(450.097656 0)"/>
+     <use xlink:href="#ArialMT-45" transform="translate(233.398438 0)"/>
+     <use xlink:href="#ArialMT-52" transform="translate(300.097656 0)"/>
+     <use xlink:href="#ArialMT-4b" transform="translate(372.314453 0)"/>
     </g>
    </g>
   </g>
