@@ -155,8 +155,8 @@ def plot_rank_comparisons(
     limit = max(1., *(float(np.nanmax(np.abs(matrix))) for matrix in differences.values()))
     paths = []
     for panel, title, nrows, norm, palette, stem in (
-        ("A", "Mean inhibition rank", 2, Normalize(1, pairs), "viridis_r", "rank_heatmap_comparison"),
-        ("B", "Mean inhibition-rank difference (V3 − V1)", 1, Normalize(-limit, limit),
+        ("A", "Mean viability rank", 2, Normalize(1, pairs), "viridis_r", "rank_heatmap_comparison"),
+        ("B", "Mean viability rank difference (V3 − V1)", 1, Normalize(-limit, limit),
          VARIANT_DIFFERENCE_CMAP, "rank_difference_comparison"),
     ):
         cmap = plt.get_cmap(palette).copy()
@@ -176,7 +176,7 @@ def plot_rank_comparisons(
         if panel == "A":
             colorbar.set_ticks([1, 10, 20, 30, 40, 50, pairs])
             colorbar.set_label("Mean rank")
-            add_colorbar_end_labels(colorbar, top="Weak", bottom="Strong", ha="left")
+            add_colorbar_end_labels(colorbar, top="High", bottom="Low", ha="left")
         else:
             colorbar.set_label("V3 − V1")
             add_colorbar_end_labels(colorbar, top="V1", bottom="V3")

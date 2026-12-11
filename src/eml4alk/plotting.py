@@ -11,6 +11,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib import patheffects
 from matplotlib.ticker import LogFormatterSciNotation, LogLocator, NullFormatter
 from matplotlib import font_manager
 import numpy as np
@@ -26,6 +27,8 @@ from .simulation import PROTEIN_INTEGRAL_POOLS, TimeCourses
 
 # Apply the shared publication typography and export settings.
 matplotlib.rcParams.update(RC)
+
+MODEL_MEAN_STYLE = {"color": "#171717", "linewidth": 1.35, "zorder": 2}
 
 
 def _save(fig: plt.Figure, output_stem: Path, formats: Sequence[str], dpi: int) -> list[Path]:
@@ -167,8 +170,8 @@ def _dose_response_panel(ax: plt.Axes, observed: pd.DataFrame, predicted: pd.Dat
             ax.plot(curve["concentration"], curve["predicted_viability"],
                     color="tab:blue", linewidth=.4, alpha=0.2, zorder=0)
         mean = predicted.groupby("concentration", sort=True)["predicted_viability"].mean()
-        ax.plot(mean.index, mean.to_numpy(), color="tab:blue", linewidth=1,
-                label=f"Model mean (n={predicted['fit_id'].nunique()})", zorder=2)
+        ax.plot(mean.index, mean.to_numpy(), **MODEL_MEAN_STYLE,
+                label=f"Model mean (n={predicted['fit_id'].nunique()})")
     ax.errorbar(
         observed.loc[positive, "concentration"],
         observed.loc[positive, "raw_mean"],
@@ -187,6 +190,7 @@ def _dose_response_panel(ax: plt.Axes, observed: pd.DataFrame, predicted: pd.Dat
         marker="x",
         color="black",
         s=7, linewidths=.7,
+        path_effects=[patheffects.withStroke(linewidth=1.5, foreground="white")],
         label="Preprocessed target",
         zorder=4,
     )
@@ -358,8 +362,7 @@ def plot_time_courses(
             for fit_index in fit_order:
                 ax.plot(time_minutes, values[fit_index],
                         color="tab:blue", linewidth=.4, alpha=0.4, zorder=0)
-            ax.plot(time_minutes, values.mean(axis=0), color="tab:blue",
-                    linewidth=1, label="Model mean", zorder=2)
+            ax.plot(time_minutes, values.mean(axis=0), **MODEL_MEAN_STYLE, label="Model mean")
             ax.set_title(species_name if row == 0 else "", fontweight="bold")
             ax.set_xlabel("Time (min)" if row == len(variants) - 1 else "")
             ax.set_ylabel("Concentration" if col == 0 else "")
@@ -561,7 +564,7 @@ def plot_rank_summaries(
         box = ax.get_position()
         fig.text(3 / width, (box.y0 + box.y1)/2, variant, rotation=90, ha="center", va="center",
                  fontweight="bold", fontsize=FONT["variant"])
-        ax.set_ylabel("Inhibition rank\n(1 = lowest viability)")
+        ax.set_ylabel("Viability rank\n(1 = lowest viability)")
     fig.text(.50, 1-2/height, "Per-target inhibition", ha="center", va="top",
              fontweight="normal", fontsize=FONT["heading"])
     add_pathway_legend(fig, y=4.5/height, targets=visible_targets)
@@ -641,18 +644,21 @@ def plot_parameter_set_rank_heatmaps(
 
         width, height = FULL_WIDTH, max(113.0, 1.5 * len(fit_order) + 43)
         fig, ax = plt.subplots(figsize=figure_size(width, height))
+        fig.subplots_adjust(left=7 / width, right=1 - 18 / width,
+                            top=1 - 12 / height, bottom=29 / height)
         image = ax.imshow(matrix.to_numpy(float), cmap="viridis_r", aspect="auto")
         ax.set_xticks(range(len(pair_order)), pair_order, rotation=90)
         color_target_labels(ax)
         ax.set_yticks([])
         ax.set_xlabel("")
         ax.set_ylabel("Accepted parameter set")
-        ax.set_title(f"Parameter-set inhibition ranks — EML4::ALK {variant}\n"
+        ax.set_title(f"Parameter-set viability ranks — EML4::ALK {variant}\n"
                      f"Pair-target inhibition: {100 * pair_inhibition:g}%")
-        colorbar = fig.colorbar(image, ax=ax, label="Inhibition rank (1 = lowest viability)")
-        add_colorbar_end_labels(colorbar, top="Weak", bottom="Strong")
+        cax = fig.add_axes([1 - 15 / width, 29 / height, 2 / width,
+                            1 - 41 / height])
+        colorbar = fig.colorbar(image, ax=ax, cax=cax, label="Viability rank (1 = lowest viability)")
+        add_colorbar_end_labels(colorbar, top="High", bottom="Low")
         add_pathway_legend(fig, y=5 * MM / fig.get_figheight(), targets=pair_order)
-        fig.tight_layout(rect=(0, 8 * MM / fig.get_figheight(), 1, .98))
         letter = {"V1": "A", "V3": "B"}[variant]
         add_panel_label(fig, letter)
         prefix = f"{figure_prefix}{letter}_"
@@ -767,16 +773,20 @@ def plot_sensitivity(
     return paths
 
 
-VARIANT_COLORS = {"V1": "#377eb8", "V3": "#e41a1c"}
+FLUX_POINT_STYLES = {"V1": ("#444444", "o"), "V3": ("#D77716", "^")}
 
 
 def _individuals_and_boxplots(ax: plt.Axes, frame: pd.DataFrame, *, category: str,
                          categories: Sequence[str], value: str,
                          variants: Sequence[str]) -> None:
     """Overlay all finite fit values and boxplots, including outliers as points."""
-    offsets = np.linspace(-.13, .13, len(variants)) if len(variants) > 1 else [0.]
+    offsets = np.linspace(-.23, .23, len(variants)) if len(variants) > 1 else [0.]
     rng = np.random.default_rng(42)
     for variant, offset in zip(variants, offsets):
+        color, marker = FLUX_POINT_STYLES[variant]
+        label = variant
+        if len(variants) == 2:
+            label += " (left)" if offset < 0 else " (right)"
         first = True
         for x, name in enumerate(categories):
             group = frame.loc[(frame["variant"] == variant) & (frame[category] == name)]
@@ -784,12 +794,12 @@ def _individuals_and_boxplots(ax: plt.Axes, frame: pd.DataFrame, *, category: st
             valid = np.isfinite(values)
             if not valid.any():
                 continue
-            color = VARIANT_COLORS[variant]
             center = x + offset
-            ax.scatter(center + rng.uniform(-.09, .09, valid.sum()),
-                       values[valid], s=4, color=color, alpha=.25, edgecolors="none",
-                       label=variant if first else None, zorder=2)
-            ax.boxplot([values[valid]], positions=[center], widths=.20,
+            ax.scatter(center + rng.uniform(-.12, .12, valid.sum()),
+                       values[valid], s=5, marker=marker, color=color, alpha=.48, edgecolors="none",
+                       label=label if first else None, zorder=2)
+            ax.boxplot([values[valid]], positions=[center], widths=.39,
+                       patch_artist=False, medianprops={"color": "black", "linewidth": .85},
                        showfliers=False, manage_ticks=False, zorder=3)
             first = False
     ax.set_xticks(range(len(categories)), categories)
@@ -890,7 +900,7 @@ def plot_reaction_fluxes(
     ncols = 2
     nrows = math.ceil(len(reactions) / ncols)
     fig, axes = plt.subplots(nrows, ncols,
-                             figsize=figure_size(FULL_WIDTH, 35 * nrows + 39),
+                             figsize=figure_size(FULL_WIDTH, 42 * nrows + 39),
                              squeeze=False, sharex=True, sharey=True)
     for index, (ax, reaction) in enumerate(zip(axes.flat, reactions)):
         col = index % ncols
@@ -913,7 +923,7 @@ def plot_reaction_fluxes(
     key = axes[0, 0].legend(loc="upper right", frameon=False, fontsize=FONT["legend"])
     for handle in key.legend_handles:
         handle.set_alpha(1)
-        handle.set_sizes([8])
+        handle.set_sizes([14])
     fig.suptitle("Flux response to inhibition",
                  y=1 - 2 * MM / fig.get_figheight()).set_in_layout(False)
     fig.text(.5, 1 - 6.5 * MM / fig.get_figheight(),

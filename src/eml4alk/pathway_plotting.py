@@ -16,6 +16,12 @@ from .publication_style import (
 )
 
 
+# Use identical horizontal geometry for the two independently exported Fig. 7 panels.
+FIG7_LAYOUT = dict(left=.12, right=.985, wspace=.055)
+FIG7_X_AXIS = dict(xlim=(3, 97), xticks=[10, 50, 80])
+FIG7_Y_LABEL_X = -.095
+
+
 def _black_frame(axis: plt.Axes) -> None:
     for spine in axis.spines.values():
         spine.set_visible(True)
@@ -30,7 +36,7 @@ def _plot_pair_preference(
         2, 2, sharex=True, sharey="row", figsize=figure_size(FULL_WIDTH, 102),
         gridspec_kw={"height_ratios": [2.2, 1]},
     )
-    figure.subplots_adjust(left=.14, right=.98, top=.91, bottom=.13, wspace=.12, hspace=.20)
+    figure.subplots_adjust(**FIG7_LAYOUT, top=.91, bottom=.13, hspace=.20)
     first_example = "fit_seed007" if model_name == "hill" else "fit_seed006"
     examples = {first_example: "#2674ac", "fit_seed016": "#cf6a25", "fit_seed014": "#875c9b"}
     for column, variant in enumerate(("V1", "V3")):
@@ -48,7 +54,7 @@ def _plot_pair_preference(
         upper.axhline(0, color="black", linestyle="--", lw=.65)
         upper.set_title(variant, weight="bold")
         lower.plot(percent, 100 * values.gt(0).mean(axis=1), ".-", color="#303a44", lw=.9, ms=3)
-        lower.set(ylim=(-4, 104), yticks=[0, 50, 100], xticks=[5, 25, 50, 75, 95], xlim=(3, 97))
+        lower.set(ylim=(-4, 104), yticks=[0, 50, 100], **FIG7_X_AXIS)
         lower.set_xlabel("Inhibition of each target (%)")
         for axis in (upper, lower):
             _black_frame(axis)
@@ -56,6 +62,8 @@ def _plot_pair_preference(
         panels[0, 0].set_ylim(-320, 250)
     panels[0, 0].set_ylabel("Difference in predicted viability (pp)\nbest EA − best EE")
     panels[1, 0].set_ylabel("Fits favoring EE (%)")
+    for axis in panels[:, 0]:
+        axis.yaxis.set_label_coords(FIG7_Y_LABEL_X, .5)
     add_panel_label(figure, "A")
     _save(figure, figures_dir / "Figure7A_pair_preference", formats, 350)
 
@@ -66,7 +74,7 @@ def _plot_target_effects(summary: pd.DataFrame, figures_dir: Path, formats: Sequ
         raise ValueError("Target-effect summary contains duplicate conditions.")
     pathways = {"erk": "RAS/ERK", "akt": "PI3K/AKT"}
     figure, axes = plt.subplots(2, 2, sharex=True, sharey=True, figsize=figure_size(FULL_WIDTH, 102))
-    figure.subplots_adjust(left=.137, right=.981, top=.915, bottom=.132, wspace=.12, hspace=.21)
+    figure.subplots_adjust(**FIG7_LAYOUT, top=.915, bottom=.132, hspace=.21)
     strengths = [round(100 * value) for value in GAIN_STRENGTHS]
     handles = [
         Line2D([], [], color=PATHWAY_COLORS[path], label=f"{path} target", lw=1.1, marker="o", ms=3.2)
@@ -85,26 +93,24 @@ def _plot_target_effects(summary: pd.DataFrame, figures_dir: Path, formats: Sequ
                 color = PATHWAY_COLORS[pathway]
                 axis.fill_between(strengths, band[0], band[2], lw=0, color=color, alpha=.16)
                 axis.plot(strengths, band[1], color=color, lw=1.1, ls="-", marker="o", ms=3.2)
-            axis.set(xlim=(5, 85), xticks=strengths)
+            axis.set(**FIG7_X_AXIS)
             _black_frame(axis)
             axis.grid(axis="y", linewidth=.35, color=".89")
             axis.set_axisbelow(True)
-        panel = axes[row, 0].get_position()
-        figure.text(
-            .078, (panel.y0 + panel.y1) / 2,
-            ["Single-target effect", "Additional effect of a second target"][row],
-            ha="center", va="center", rotation=90, fontsize=FONT["heading"],
-        )
     if ref["q25"].min() >= 0 and ref["q75"].max() <= 80:
         axes[0, 0].set(ylim=(0, 80), yticks=range(0, 81, 20))
-    figure.text(
-        .034, .47, "Weighted signal reduction (% of untreated signal)",
-        ha="center", va="center", rotation=90, fontsize=FONT["label"],
-    )
+    for axis, effect in zip(axes[:, 0], ("Single-target effect", "Additional effect of a second target")):
+        axis.set_ylabel(effect, fontsize=FONT["heading"])
+        axis.yaxis.set_label_coords(FIG7_Y_LABEL_X, .5)
+    left = axes[0, 0].get_position()
+    bottom = axes[1, 0].get_position().y0
+    figure.text(left.x0 + FIG7_Y_LABEL_X * left.width - 12 / (72 * figure.get_figwidth()),
+                (left.y1 + bottom) / 2, "Weighted signal reduction (% of untreated signal)",
+                ha="right", va="center", rotation=90, fontsize=FONT["label"])
     for axis in axes[1]:
         axis.set_xlabel("Inhibition of each target (%)")
     add_panel_label(figure, "B")
-    _save(figure, figures_dir / "Figure7B_target_effects", formats, 360)
+    _save(figure, figures_dir / "Figure7B_target_effects", formats, 350)
 
 
 def _plot_variant_signal_ratios(
