@@ -176,7 +176,7 @@ def plot_rank_comparisons(
         if panel == "A":
             colorbar.set_ticks([1, 10, 20, 30, 40, 50, pairs])
             colorbar.set_label("Mean rank")
-            add_colorbar_end_labels(colorbar, top="High", bottom="Low", ha="left")
+            add_colorbar_end_labels(colorbar, top="High\nviability", bottom="Low\nviability", ha="left")
         else:
             colorbar.set_label("V3 − V1")
             add_colorbar_end_labels(colorbar, top="V1", bottom="V3")

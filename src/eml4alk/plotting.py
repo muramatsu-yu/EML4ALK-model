@@ -662,7 +662,7 @@ def plot_parameter_set_rank_heatmaps(
         cax = fig.add_axes([1 - 15 / width, 29 / height, 2 / width,
                             1 - 41 / height])
         colorbar = fig.colorbar(image, ax=ax, cax=cax, label="Viability rank (1 = lowest viability)")
-        add_colorbar_end_labels(colorbar, top="High", bottom="Low")
+        add_colorbar_end_labels(colorbar, top="High\nviability", bottom="Low\nviability", ha="left")
         add_pathway_legend(fig, y=5 * MM / fig.get_figheight(), targets=pair_order)
         letter = {"V1": "A", "V3": "B"}[variant]
         add_panel_label(fig, letter)
