@@ -522,11 +522,16 @@ def plot_rank_summaries(
         raise ValueError("The top-pair comparison requires matching rank tables for each inhibition level.")
     if top_n < 1:
         raise ValueError("top_n must be positive.")
-    width, height = max(FULL_WIDTH, 15 + 15.5 * top_n), 125.
+    width, height = max(FULL_WIDTH, 15 + 15.5 * top_n), 120.
     fig, axes = plt.subplots(2, len(strengths), figsize=figure_size(width, height),
                              sharey=True, squeeze=False)
     fig.subplots_adjust(left=17/width, right=1-2/width, bottom=29/height, top=1-13/height,
-                        hspace=1.05, wspace=.15)
+                        hspace=.87, wspace=.15)
+    # Align the inhibition label with the percentage headings as in Fig. 5A/B.
+    first = axes[0, 0].get_position()
+    heading_y = first.y1 + 3.5 / height
+    fig.text(first.x0 + 3.5 / width, heading_y, "Per-target\ninhibition",
+             ha="right", va="center", fontsize=FONT["label"])
     visible_targets = []
     pair_counts = []
     for col, strength in enumerate(strengths):
@@ -555,7 +560,9 @@ def plot_rank_summaries(
             color_target_labels(ax)
             ax.grid(axis="y", alpha=.3)
             if row == 0:
-                ax.set_title(f"{100 * strength:g}%", fontsize=FONT["heading"], fontweight="bold")
+                box = ax.get_position()
+                fig.text((box.x0 + box.x1) / 2, heading_y, f"{100 * strength:g}%",
+                         ha="center", va="center", fontsize=FONT["heading"], fontweight="bold")
             visible_targets.extend(labels)
             pair_counts.append(len(subset))
     axes[0, 0].set_ylim(.5, max(pair_counts) + .5)
@@ -565,8 +572,6 @@ def plot_rank_summaries(
         fig.text(3 / width, (box.y0 + box.y1)/2, variant, rotation=90, ha="center", va="center",
                  fontweight="bold", fontsize=FONT["variant"])
         ax.set_ylabel("Viability rank\n(1 = lowest viability)")
-    fig.text(.50, 1-2/height, "Per-target inhibition", ha="center", va="top",
-             fontweight="normal", fontsize=FONT["heading"])
     add_pathway_legend(fig, y=4.5/height, targets=visible_targets)
     add_panel_label(fig, "C")
     return _save(fig, output_dir / "Figure5C_top_pairs_comparison", formats, dpi)
